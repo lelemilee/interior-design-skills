@@ -1,6 +1,6 @@
 # `overlay_check.py`
 
-Save the code block below as `overlay_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 84 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
+Save the code block below as `overlay_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 99 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
 
 ```python
 """Check a plan JSON against the floor plan picture it came from.
@@ -25,6 +25,17 @@ def font(size):
         return ImageFont.load_default(size)
     except TypeError:
         return ImageFont.load_default()
+
+
+def backed(d, xy, lines, pad):
+    """Write lines of (text, colour, font, anchor) on a pale card so they read on any picture."""
+    boxes = [d.textbbox(xy if k == 0 else (xy[0], xy[1] + pad), t, font=f, anchor=a)
+             for k, (t, c, f, a) in enumerate(lines)]
+    x0, y0 = min(b[0] for b in boxes) - pad, min(b[1] for b in boxes) - pad
+    x1, y1 = max(b[2] for b in boxes) + pad, max(b[3] for b in boxes) + pad
+    d.rounded_rectangle([x0, y0, x1, y1], radius=pad, fill=(255, 255, 255, 225))
+    for k, (t, c, f, a) in enumerate(lines):
+        d.text(xy if k == 0 else (xy[0], xy[1] + pad), t, fill=c, font=f, anchor=a)
 
 
 def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
@@ -78,10 +89,14 @@ def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
         cx = sum(p[0] for p in pts) / len(pts)
         cy = sum(p[1] for p in pts) / len(pts)
         area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
-        d.text(P(cx, cy), r["name"], fill=(30, 30, 30, 255), font=f_room, anchor="md")
-        d.text(P(cx, cy + 0.08), format(area, ".1f") + " sq m", fill=(90, 90, 90, 255), font=f_small, anchor="ma")
+        backed(d, P(cx, cy), [(r["name"], (30, 30, 30, 255), f_room, "md"),
+                              (format(area, ".1f") + " sq m", (90, 90, 90, 255), f_small, "ma")], max(4, int(s * 0.06)))
 
-    bar = P(min(xs), max(ys) + 0.35)
+    # On a picture the scale bar sits on its own card in the lower left corner,
+    # inside the picture and clear of the plan's labels.
+    bar = (24, base.size[1] - 30) if picture else P(min(xs), max(ys) + 0.35)
+    if picture:
+        d.rounded_rectangle([bar[0] - 12, bar[1] - 16, bar[0] + s + 52, bar[1] + 16], radius=6, fill=(255, 255, 255, 225))
     d.line([bar, (bar[0] + s, bar[1])], fill=(30, 30, 30, 255), width=3)
     d.text((bar[0] + s + 8, bar[1]), "1 m", fill=(30, 30, 30, 255), font=f_small, anchor="lm")
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)

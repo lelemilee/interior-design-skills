@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 934 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1009 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -166,7 +166,13 @@ def mat(kind, color, rough=0.5, **k):
         nt.links.new(fr.outputs[0], mix.inputs[0])
         nt.links.new(tr.outputs[0], mix.inputs[1])
         nt.links.new(gl.outputs[0], mix.inputs[2])
-        nt.links.new(mix.outputs[0], out.inputs["Surface"])
+        # Shadow rays pass straight through, so the sun lands on the floor.
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        clear = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lp.outputs["Is Shadow Ray"], clear.inputs[0])
+        nt.links.new(mix.outputs[0], clear.inputs[1])
+        nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], clear.inputs[2])
+        nt.links.new(clear.outputs[0], out.inputs["Surface"])
     elif kind == "plank":
         b = _brick(nt, shade(color, 0.92), shade(color, 1.06), shade(color, 0.6), 2.0, 0.19, 0.5)
         f = _noise(nt, _coords(nt, (30.0, 2.0, 2.0)), 1.5, 8.0)
@@ -734,6 +740,15 @@ def build_furniture(plan, st, H, ev, hidden):
             BUILDERS.get(t, generic)(p, st, w, d, ev)
 
 
+def sun_turn(ix, iy, offset=28.0):
+    """Turn of the sun about the vertical so it shines in through a window.
+
+    ix, iy is the window's inward direction in scene axes. The sun keeps a
+    small sideways offset so its patches fall at an angle.
+    """
+    return math.atan2(ix, -iy) + math.radians(offset)
+
+
 def build_lights(plan, st, windows, H, ev):
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
@@ -749,7 +764,9 @@ def build_lights(plan, st, windows, H, ev):
         sun.color = (1.0, 0.95, 0.88)
         so = bpy.data.objects.new("sun", sun)
         COLL.objects.link(so)
-        so.rotation_euler = (math.radians(-48), 0, math.radians(28))
+        big = max(windows, key=lambda w: w[3] * w[4], default=None)
+        turn = sun_turn(big[1].x, big[1].y) if big else math.radians(28)
+        so.rotation_euler = (math.radians(-48), 0, turn)
     for k, (c, inward, ang, ww, wh, zc, t) in enumerate(windows):
         if ev:
             continue
@@ -780,15 +797,75 @@ def file_word(text, index=0, taken=()):
     return word
 
 
+NOT_SOLID = {"rug", "pillows", "pendant", "ceiling_fan"}
+TALL = {"wardrobe", "floor_lamp", "plant"}
+
+
+def footprint(f):
+    """Plan area a piece covers, as x0, y0, x1, y1."""
+    w, d = f.get("w"), f.get("d")
+    if w is None or d is None:
+        w, d = DEFAULT_SIZE.get(f["type"], (0.6, 0.6))
+    if f.get("facing", "S") in ("E", "W"):
+        w, d = d, w
+    x, y = f["at"]
+    return (x - w / 2, y - d / 2, x + w / 2, y + d / 2)
+
+
+def camera_spot(polygon, furniture):
+    """Pick a corner to stand in and the far corner to look at.
+
+    The camera keeps clear of furniture, and of tall pieces like a wardrobe
+    for the first steps of its view, so no picture is blocked or black.
+    """
+    xs = [x for x, _ in polygon]
+    ys = [y for _, y in polygon]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    solid = [footprint(f) for f in furniture if f["type"] not in NOT_SOLID]
+    tall = [footprint(f) for f in furniture if f["type"] in TALL]
+
+    def inside(px, py, boxes, gap):
+        return any(a - gap <= px <= c + gap and b - gap <= py <= e + gap for a, b, c, e in boxes)
+
+    def clear(fx, fy, lx, ly):
+        if inside(fx, fy, solid, 0.1):
+            return False
+        n = math.hypot(lx - fx, ly - fy) or 1.0
+        return not any(inside(fx + (lx - fx) * s / n, fy + (ly - fy) * s / n, tall, 0.3)
+                       for s in (0.0, 0.5, 1.0, 1.5))
+
+    corners = [(x0 + 0.3, y1 - 0.3, x1 - 0.5, y0 + 0.5), (x1 - 0.3, y1 - 0.3, x0 + 0.5, y0 + 0.5),
+               (x0 + 0.3, y0 + 0.3, x1 - 0.5, y1 - 0.5), (x1 - 0.3, y0 + 0.3, x0 + 0.5, y1 - 0.5)]
+    for k in (0.0, 0.25, 0.5):
+        for fx, fy, lx, ly in corners:
+            fx, fy = fx + ((x0 + x1) / 2 - fx) * k, fy + ((y0 + y1) / 2 - fy) * k
+            if clear(fx, fy, lx, ly):
+                return [fx, fy], [lx, ly]
+    fx, fy, lx, ly = corners[0]
+    return [fx, fy], [lx, ly]
+
+
 def auto_cameras(plan):
     cams = []
     for r in plan["rooms"]:
-        xs = [x for x, _ in r["polygon"]]
-        ys = [y for _, y in r["polygon"]]
+        here = [f for f in plan.get("furniture", []) if f.get("room") in (None, r["name"])]
+        (fx, fy), (lx, ly) = camera_spot(r["polygon"], here)
         cams.append({"name": file_word(r["name"], len(cams), [c["name"] for c in cams]),
-                     "from": [min(xs) + 0.3, max(ys) - 0.3, 1.5],
-                     "look": [max(xs) - 0.5, min(ys) + 0.5, 0.9], "lens": 18})
+                     "from": [fx, fy, 1.5], "look": [lx, ly, 0.9], "lens": 18})
     return cams
+
+
+def pick_cameras(cams, camera):
+    """The cameras asked for, by one name or a list, in the order given."""
+    if not camera:
+        return cams
+    names = [camera] if isinstance(camera, str) else list(camera)
+    by_name = {c["name"]: c for c in cams}
+    missing = [n for n in names if n not in by_name]
+    if missing:
+        raise ValueError("No camera named " + ", ".join(repr(n) for n in missing)
+                         + ". The plan has: " + ", ".join(by_name))
+    return [by_name[n] for n in names]
 
 
 def overview_camera(plan):
@@ -917,10 +994,8 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
         cams = plan_data.get("cameras") or auto_cameras(plan_data)
         if overview:
             cams = [overview_camera(plan_data)]
-        elif camera:
-            cams = [c for c in cams if c["name"] == camera]
-            if not cams:
-                raise ValueError("No camera named " + repr(camera))
+        else:
+            cams = pick_cameras(cams, camera)
         jobs = [(c["name"], c) for c in cams]
     taken = []
     for k, (name, cam) in enumerate(jobs):

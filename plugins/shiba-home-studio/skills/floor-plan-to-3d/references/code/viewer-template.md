@@ -1,6 +1,6 @@
 # `viewer-template.html`
 
-Save the code block below as `viewer-template.html` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 213 lines long. It is the viewer page that `make_viewer.py` fills in with the plan and its title.
+Save the code block below as `viewer-template.html` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 220 lines long. It is the viewer page that `make_viewer.py` fills in with the plan and its title.
 
 Before saving, find the two placeholder words in capitals in the import map near the top. Replace the first with the web address of the three.js 0.170.0 module build (the file `build/three.module.js`) on a public CDN such as unpkg or jsDelivr, and the second with the address of the same version's `examples/jsm/` folder, ending with a slash. This keeps the line count the same. If the finished page stays blank, the browser console will show that one of these addresses is wrong or blocked.
 
@@ -169,12 +169,12 @@ for (const f of PLAN.furniture || []) {
 // Controls
 const press = (btn, on) => btn.setAttribute('aria-pressed', String(on));
 function view3d() {
-  camera.position.set(centre.x - span * 0.55, span * 0.9, centre.z + span * 0.95);
+  camera.position.set(centre.x - span * 0.55 * fit, span * 0.9 * fit, centre.z + span * 0.95 * fit);
   controls.target.copy(centre); controls.enableRotate = true; controls.update();
   press(v3d, true); press(vtop, false);
 }
 function viewTop() {
-  camera.position.set(centre.x, span * 1.35, centre.z + 0.001);
+  camera.position.set(centre.x, span * 1.35 * fit, centre.z + 0.001);
   controls.target.copy(centre); controls.enableRotate = false; controls.update();
   press(v3d, false); press(vtop, true);
 }
@@ -191,7 +191,7 @@ for (const [name, c] of Object.entries(roomCentres)) {
   const b = document.createElement('button'); b.textContent = name;
   b.onclick = () => {
     controls.target.set(c.x, 0.8, c.y);
-    camera.position.set(c.x - c.size * 0.35, c.size * 0.7, c.y + c.size * 0.55);
+    camera.position.set(c.x - c.size * 0.35 * fit, c.size * 0.7 * fit, c.y + c.size * 0.55 * fit);
     controls.enableRotate = true; controls.update(); press(v3d, true); press(vtop, false);
   };
   roomBox.appendChild(b);
@@ -208,9 +208,16 @@ if (layerNames.length) {
   }
 }
 
+// On a narrow screen the panel covers the bottom, so the picture is centred in
+// the space above it, and the camera starts further back so the plan fits.
+let fit = 1;
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const p = matchMedia('(max-width: 640px)').matches ? document.getElementById('panel').offsetHeight : 0;
+  renderer.setSize(w, h); labels.setSize(w, h);
+  camera.aspect = w / (h + p);
+  camera.setViewOffset(w, h + p, 0, p, w, h);
+  fit = Math.max(1, 1.3 / camera.aspect);
 }
 addEventListener('resize', resize); resize();
 view3d();
