@@ -1,6 +1,6 @@
 # `overlay_check.py`
 
-Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 100 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow.
+Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 100 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
 
 ```python
 """Check a plan JSON against the floor plan picture it came from.
@@ -15,7 +15,7 @@ Usage:
 Pictures can be PNG or JPEG files.
 
 --scale is pixels per metre in the picture. --origin is the pixel where plan
-point (0, 0) sits. Needs Pillow (pip install pillow).
+point (0, 0) sits. Needs Pillow 10.1 or newer (pip install pillow).
 """
 import argparse
 import json

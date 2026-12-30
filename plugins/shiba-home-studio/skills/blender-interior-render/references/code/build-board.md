@@ -44,7 +44,7 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 def img_src(path, embed, out_dir):
     if embed:
         with open(path, "rb") as fh:
-            return "data:image/png;base64," + base64.b64encode(fh.read()).decode()
+            return f"data:image/{PICTURE_TYPE};base64," + base64.b64encode(fh.read()).decode()
     return os.path.relpath(path, out_dir).replace(os.sep, "/")
 
 
