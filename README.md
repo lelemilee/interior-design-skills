@@ -13,6 +13,22 @@ Two skills, packaged as one Claude Code plugin:
 
 All examples here use a made-up two-bedroom flat (`sample-plan.json`), not a real home.
 
+## Screenshots
+
+**1. Plan check.** `overlay_check.py` draws the plan JSON so you can compare it with the original plan before going 3D.
+
+![Plan drawing of the sample flat with room names, areas and a 1 m scale bar](docs/images/plan-check.jpg)
+
+**2. 3D viewer.** `make_viewer.py` turns the plan into one HTML file. Turn and zoom, jump to a room, switch to a top view, and toggle furniture options.
+
+![3D floor plan viewer in a browser, showing the sample flat with room labels and areas](docs/images/viewer-3d.jpg)
+
+![Top view in the 3D viewer](docs/images/viewer-top.jpg)
+
+**3. Style board.** `build_board.py` puts every Blender render on one page so you can compare styles.
+
+![Style board page listing seven styles with their feel and lighting, above the Japandi renders](docs/images/style-board.jpg)
+
 ## What it looks like
 
 | Japandi | Mid-century modern |
