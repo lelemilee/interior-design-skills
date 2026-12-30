@@ -1,12 +1,12 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 926 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 918 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
 
-Load this file inside Blender's Python and call render() with keyword
-arguments. Each argument is described in SKILL.md.
+Run inside Blender's Python: call render() with keyword arguments.
+Each argument is described in SKILL.md.
 
 Plan coordinates are metres with x to the right and y down the plan.
 Blender gets (x, -y, z), so north on the plan (y = 0 side) is +Y in Blender.
@@ -192,14 +192,14 @@ def mat(kind, color, rough=0.5, **k):
             t.inputs["Scale"].default_value = 6.0
             t.inputs["Color1"].default_value = color
             t.inputs["Color2"].default_value = c2
-            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], t.inputs["Vector"])  # output 2 is the mesh map in Blender 4 and 5
+            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["Generated"], t.inputs["Vector"])  # 0 to 1 across the rug
             nt.links.new(t.outputs["Color"], base)
         elif pattern in ("lines", "geo"):
             w = nt.nodes.new("ShaderNodeTexWave")
             w.inputs["Scale"].default_value = 3.0 if pattern == "lines" else 2.0
             if pattern == "geo":
                 w.wave_type = "RINGS"
-            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], w.inputs["Vector"])  # output 2 is the mesh map in Blender 4 and 5
+            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["Generated"], w.inputs["Vector"])
             nt.links.new(_ramp(nt, w.outputs["Fac"], c2, color, 0.45, 0.55), base)
         else:
             f = _noise(nt, _coords(nt), 4.0 if pattern == "rough" else 1.5, 6.0)
@@ -260,7 +260,7 @@ def cyl(name, r, h, loc, material, parent=None, rot=(0, 0, 0), r2=None, seg=40, 
 
 def ball(name, r, loc, material, parent=None, scale=(1, 1, 1)):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=r)
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=r)
     bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts)
     return _link(name, bm, material, loc, (0, 0, 0), parent, 0.0, True)
 
@@ -280,10 +280,6 @@ def poly_floor(name, pts, z, material):
     if face.normal.z < 0:
         face.normal_flip()
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    layer = bm.loops.layers.uv.new("UVMap")
-    for f in bm.faces:
-        for lp in f.loops:
-            lp[layer].uv = (lp.vert.co.x, lp.vert.co.y)
     return _link(name, bm, material, (0, 0, 0), (0, 0, 0), None, 0.0, False)
 
 
@@ -334,7 +330,7 @@ class Style:
         self.wood = mat("wood", self.c["wood"], 0.45)
         self.wood_v = mat("wood", self.c["wood"], 0.45, vertical=True)
         self.metal = mat("metal", self.c["metal"], 0.25 if s.get("shiny_metal") else 0.45)
-        self.wall = mat("lime" if s.get("limewash") else "cement" if False else "plain",
+        self.wall = mat("lime" if s.get("limewash") else "plain",
                         self.c["wall"], 0.9)
         self.feature = mat("lime" if s.get("limewash") else "plain", self.c["feature"], 0.85)
         self.ceiling = mat("plain", self.c.get("ceiling", hx("f4f2ec")), 0.9)
@@ -568,7 +564,7 @@ def dining_table(p, st, w, d, ev, seats=4):
 def bed(p, st, w, d, ev):
     box("frame", (w + 0.06, d + 0.04, 0.28), (0, 0, 0.16), st.wood, p, bevel=0.01)
     box("mattress", (w - 0.04, d - 0.08, 0.22), (0, -0.02, 0.4), st.white, p, bevel=0.04)
-    box("duvet", (w + 0.02, d * 0.62, 0.06), (0, -d / 2 + d * 0.31, 0.53), st.linen, p, bevel=0.03)
+    box("cover", (w + 0.02, d * 0.62, 0.06), (0, -d / 2 + d * 0.31, 0.53), st.linen, p, bevel=0.03)
     box("throw", (w + 0.04, 0.35, 0.07), (0, -d / 2 + 0.3, 0.55), st.a1, p, bevel=0.03)
     for sx in (-1, 1):
         box("pillow", (w / 2 - 0.12, 0.38, 0.14), (sx * w / 4, d / 2 - 0.3, 0.58), st.white, p,
@@ -617,10 +613,6 @@ def rug(p, st, w, d, ev):
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
     bmesh.ops.scale(bm, vec=Vector((w, d, 1)), verts=bm.verts)
-    layer = bm.loops.layers.uv.new("UVMap")
-    for f in bm.faces:
-        for lp in f.loops:
-            lp[layer].uv = (lp.vert.co.x / w + 0.5, lp.vert.co.y / d + 0.5)
     ob = _link("rug", bm, m, (0, 0, 0.012), (0, 0, 0), p, 0.0, False)
     sol = ob.modifiers.new("thick", "SOLIDIFY")
     sol.thickness = 0.012
@@ -734,7 +726,7 @@ def build_furniture(plan, st, H, ev, hidden):
         elif t == "pendant":
             pendant(p, st, H, ev)
         elif t in ("tv_console", "counter", "wardrobe"):
-            build = BUILDERS[t]  # named first so the call does not read like a link
+            build = BUILDERS[t]
             build(p, st, w, d, ev, H=H)
         elif t == "dining_table":
             dining_table(p, st, w, d, ev, seats=f.get("seats", 4))

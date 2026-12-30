@@ -31,36 +31,37 @@ No add-ons or texture files are needed. Every material is procedural.
 
 ## Render
 
-`render_room.py` runs in Blender's Python. Load it with Python's `runpy.run_path` and call its `render` function with keyword arguments: always `plan` (the plan JSON path), `style` and `out` (a folder for the pictures), plus any from the table below. Use absolute paths. It returns the paths of the pictures it wrote. Three ways to reach Blender's Python:
+The render tool runs in Blender's Python. Load `render_room.py` with Python's runpy module and call its render function with keyword arguments. It always needs the plan JSON path, the style key and a folder for the pictures. Use absolute paths. It returns the paths of the pictures it wrote. There are three ways to reach Blender's Python:
 
-- **Blender, no window:** write a short Python file that does the load and the call, then start Blender in background mode with that file as its Python script.
-- **bpy module:** do the load and the call in the Python that has bpy.
-- **Blender MCP:** do the load and the call inside the running Blender. Pass `build_only=True` the first time.
+- **Blender with no window:** put the load and the call in a short Python file, and have Blender run that file in background mode.
+- **The bpy module:** do the load and the call in the Python that has bpy.
+- **Blender MCP:** do the load and the call inside the running Blender. The first time, ask for the scene to be built only, so the person can look around in the viewport before any render.
 
-`build_only=True` builds the scene without rendering, so the person can look around in the viewport. Leave it out to render. Each call clears the scene first, so warn the person before using it in a Blender file they care about.
+Each call clears the scene first, so warn the person before using it in a Blender file they care about.
 
-| Argument | Meaning |
-|---|---|
-| `style` | `japandi`, `wabi`, `mid`, `scandi`, `dark`, `luxe` or `colour` |
-| `camera` | name of one camera from the plan to render (default: all of them) |
-| `overview=True` | whole plan from above with the ceiling off, like a doll's house |
-| `evening=True` | dusk sky, warm lamps, pendant and fan lights on |
-| `flat=True` | material flat lay (paint, wood, fabric, floor, rug, metal, accent chips) instead of a room |
-| `hide` | list of furniture layer names to leave out |
-| `size` | width and height in pixels, default (1200, 800) |
-| `samples` | default 96. More samples means less noise and a slower render |
-| `exposure` | darker or brighter in stops, for example -0.3 |
-| `save_blend` | a Blender file path, to keep the scene and open it later |
+The render function near the end of `render_room.py` lists every option by its exact name. What they do:
 
-The pictures are PNG files in the `out` folder, named with the style key, a dash and the camera name (for example `japandi-living`, plus `-evening` for evening ones), or the style key with `-overview` or `-flat`.
+- **Style:** the style key, one of japandi, wabi, mid, scandi, dark, luxe or colour.
+- **Camera:** the name of one camera in the plan. Leave it out to render every camera.
+- **Overview:** the whole plan from above with the ceiling off, like a doll's house.
+- **Evening:** a dusk sky, warm lamps, and the pendant and fan lights on.
+- **Flat lay:** material samples (paint, wood, fabric, floor, rug, metal and accent chips) instead of a room.
+- **Hide:** a list of furniture layer names to leave out.
+- **Size:** width and height in pixels, as two numbers. The default is 1200 by 800.
+- **Samples:** the default is 96. More samples means less noise and a slower render.
+- **Exposure:** darker or brighter in stops. A small negative number such as minus 0.3 darkens a bright style.
+- **Build only:** builds the scene without rendering.
+- **Save blend:** a Blender file path, to keep the scene and open it later.
+
+The pictures are PNG files in the pictures folder. Each is named with the style key, a dash and the camera name, such as japandi-living, with evening added at the end for evening ones. An overview or a flat lay uses the word overview or flat in place of the camera name.
 
 ## Workflow
 
-1. Get or make the plan JSON. Check there is a camera per room you care about; if not, add one (`from` in a corner at 1.5 m, `look` across the room).
-2. Do a quick draft first with `size=(600, 400)` and `samples=24`. Look at every picture before going further. Check that nothing is floating, blocking the camera or poking through a wall.
-3. Render the styles the person picked, then the final size (1200x800 at 96 samples takes a few minutes per picture on a laptop CPU).
+1. Get or make the plan JSON. Check there is a camera per room you care about; if not, add one (its from point in a corner at 1.5 m, its look point across the room).
+2. Do a quick draft first, at 600 by 400 pixels with 24 samples. Look at every picture before going further. Check that nothing is floating, blocking the camera or poking through a wall.
+3. Render the styles the person picked, then the final size (1200 by 800 at 96 samples takes a few minutes per picture on a laptop CPU).
 4. Offer an evening version of their favourite and the flat lay for the shortlist.
-5. Make the board: in plain Python, load `build_board.py` the same way and call its `build` function with the pictures folder, a new HTML file path and `title`. Add `embed=True` for a single file that can be sent around.
+5. Make the board: in plain Python, load `build_board.py` the same way and call its build function with the pictures folder, a new HTML file path and a short title. Ask it to embed the pictures for a single file that can be sent around.
 
 ## Be honest about what it is
 

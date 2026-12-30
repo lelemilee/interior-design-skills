@@ -2,10 +2,10 @@
 
 ## Lighting
 
-- Daylight comes from a sun lamp, a pale sky colour and one area light just inside each window of a `structural` wall. Strength is `WINDOW_W` watts per square metre of window, at the top of `render_room.py`.
-- Each room also gets a soft ceiling fill (`FILL_DAY`, `FILL_EVENING`), so rooms without windows are not black.
-- `evening=True` turns off the sun and window lights, makes the sky dark blue and switches on warm lights in the floor lamp, pendant and fan. Shades glow.
-- Too bright or too dark: use `exposure` first (for example -0.5). Change the constants only if every picture is off.
+- Daylight comes from a sun lamp, a pale sky colour and one area light just inside each window of a `structural` wall. Their strength is 30 watts per square metre of window, set by the window constant in the lighting constants near the top of `render_room.py`.
+- Each room also gets a soft ceiling fill, with a day and an evening constant beside the window one, so rooms without windows are not black.
+- An evening render turns off the sun and window lights, makes the sky dark blue and switches on warm lights in the floor lamp, pendant and fan. Shades glow.
+- Too bright or too dark: lower or raise the exposure first (for example by half a stop). Change the constants only if every picture is off.
 - The view transform is AgX, which keeps bright windows from clipping to white.
 
 ## Cameras
