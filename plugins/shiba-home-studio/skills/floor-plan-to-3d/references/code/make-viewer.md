@@ -1,11 +1,11 @@
 # `make_viewer.py`
 
-Save the code block below as `make_viewer.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 53 lines long. It turns a plan JSON into one HTML file with a three.js 3D model. It needs `viewer-template.html` in the same folder.
+Save the code block below as `make_viewer.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 55 lines long. It turns a plan JSON into one HTML file with a three.js 3D model. It needs `viewer-template.html` in the same folder.
 
 ```python
 """Turn a plan JSON into a single HTML file with an interactive 3D model.
 
-Usage: python make_viewer.py plan.json [out.html]
+Give the plan JSON path and, optionally, the HTML file to write.
 Open the HTML in a browser. It loads three.js from a CDN, so it needs internet.
 """
 import html
@@ -44,11 +44,13 @@ def main():
         plan = json.load(fh)
     problems = check(plan)
     if problems:
-        raise SystemExit("Plan has problems:\n- " + "\n- ".join(problems))
+        for p in problems:
+            print("problem:", p, file=sys.stderr)
+        raise SystemExit("Plan has problems, listed above.")
     with open(TEMPLATE) as fh:
         page = fh.read()
-    data = json.dumps(plan).replace("</", "<\\/")
-    page = page.replace("__PLAN_JSON__", data).replace("__TITLE__", html.escape(plan.get("name", "Floor plan")))
+    data = html.escape(json.dumps(plan), quote=True)
+    page = page.replace("__PLAN_ATTR__", data).replace("__TITLE__", html.escape(plan.get("name", "Floor plan")))
     with open(out, "w") as fh:
         fh.write(page)
     print("wrote", out)

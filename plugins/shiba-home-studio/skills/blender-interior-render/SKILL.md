@@ -16,37 +16,27 @@ Build a room scene in Blender from a plan JSON and render it in a chosen style. 
 
 ## Set up the tools
 
-Do this once per working folder. Make a tools folder in it (for example `home-tools`). For each file in `references/code/`, save its one code block under the file name in its title, exactly as written, and copy `assets/styles.json` into the same folder. Check that each saved file has the line count given above its code block, then run:
-```
-python -m py_compile home-tools/*.py
-```
-No output means the Python files are complete.
+Do this once per working folder. Make a tools folder in it (for example `home-tools`). Both skills can share one folder. For each file in `references/code/`, save its one code block under the file name in its title, exactly as written, and copy `assets/styles.json` into the same folder. Check that each saved file has the line count given above its code block, then ask Python to compile each `.py` file in the folder (its `py_compile` module does this). No errors means the files are complete.
 
 ## What you need
 
 One of these:
-- **Blender 4.2 or newer** installed (`blender` on the path), or
-- the **bpy** Python package from PyPI (see https://pypi.org/project/bpy/ for the Python version it needs), or
-- a **Blender MCP** connection that can run Python inside a running Blender (for example the open source blender-mcp add-on). The person can then see and edit the scene.
+- **Blender 4.2 or newer** on the computer, or
+- the **bpy** Python package (Blender as a Python module; it needs one specific Python version, so check its project page), or
+- a **Blender MCP** connection that can run Python inside a running Blender. The person can then see and edit the scene.
+
+If none is there, tell the person which one you would suggest and let them set it up.
 
 No add-ons, textures or downloads are needed. Every material is procedural.
 
 ## Render
 
-Headless with Blender:
-```
-blender -b -P home-tools/render_room.py -- --plan plan.json --style japandi --out renders
-```
-With the bpy package:
-```
-python home-tools/render_room.py --plan plan.json --style japandi --out renders
-```
-Through a Blender MCP connection, run this code in Blender (use absolute paths):
-```python
-import runpy
-ns = runpy.run_path("/abs/path/home-tools/render_room.py", run_name="render_room")
-ns["main"](["--plan", "/abs/path/plan.json", "--style", "wabi", "--build-only"])
-```
+`render_room.py` takes the options in the table below. Always give `--plan` with the plan JSON path, `--style`, and `--out` with a folder for the pictures. Run it one of three ways:
+
+- **Blender, no window:** start Blender in background mode with `render_room.py` as its Python script, and put the options after Blender's own options, separated by a double dash.
+- **bpy package:** run `render_room.py` with the Python that has bpy, followed by the options.
+- **Blender MCP:** in Blender, load the file with Python's `runpy.run_path` (run name `render_room`, absolute path) and call its `main` function with the options as a list of strings. Add `--build-only` the first time.
+
 `--build-only` builds the scene without rendering, so the person can look around in the viewport. Drop it to render. Each run clears the scene first, so warn the person before running it in a Blender file they care about.
 
 Options:
@@ -72,7 +62,7 @@ Output files are PNG pictures in the `--out` folder, named `<style>-<camera>` (p
 2. Do a quick draft first: `--size 600x400 --samples 24`. Look at every picture before going further. Check that nothing is floating, blocking the camera or poking through a wall.
 3. Render the styles the person picked, then the final size (1200x800 at 96 samples takes a few minutes per picture on a laptop CPU).
 4. Offer an evening version of their favourite and the flat lay for the shortlist.
-5. Make the board: `python home-tools/build_board.py --renders renders --out board.html --title "Style ideas"`. Add `--embed` for a single file that can be sent around.
+5. Make the board: run `build_board.py` with Python, with `--renders` set to the pictures folder, `--out` to a new HTML file and `--title` to a short title. Add `--embed` for a single file that can be sent around.
 
 ## Be honest about what it is
 

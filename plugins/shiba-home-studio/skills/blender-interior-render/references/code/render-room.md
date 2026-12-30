@@ -1,17 +1,13 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 960 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 956 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
 
-Runs three ways:
-  1. Headless:   blender -b -P render_room.py -- --plan plan.json --style japandi --out renders
-  2. bpy module: python render_room.py --plan plan.json --style japandi --out renders
-  3. Blender MCP (inside a running Blender):
-       import runpy
-       ns = runpy.run_path("/path/to/render_room.py", run_name="render_room")
-       ns["main"](["--plan", "/path/plan.json", "--style", "wabi", "--build-only"])
+Runs three ways, each described in SKILL.md: Blender in background mode,
+the bpy package, or main() called with a list of options inside a running
+Blender. Options are the same each way.
 
 Plan coordinates are metres with x to the right and y down the plan.
 Blender gets (x, -y, z), so north on the plan (y = 0 side) is +Y in Blender.

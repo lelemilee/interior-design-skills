@@ -1,6 +1,8 @@
 # `viewer-template.html`
 
-Save the code block below as `viewer-template.html` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 213 lines long. It is the viewer page that `make_viewer.py` fills in. `__PLAN_JSON__` and `__TITLE__` are replaced with the plan.
+Save the code block below as `viewer-template.html` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 215 lines long. It is the viewer page that `make_viewer.py` fills in. `__PLAN_ATTR__` and `__TITLE__` are replaced with the plan.
+
+Before saving, replace `THREE_MODULE_URL` with the web address of the three.js 0.170.0 module build (the file `build/three.module.js`) on a public package CDN such as unpkg or jsDelivr, and `THREE_ADDONS_URL` with the address of the same version's `examples/jsm/` folder, ending with a slash. This keeps the line count the same. If the finished page stays blank, the browser console will show that one of these addresses is wrong or blocked.
 
 ```html
 <!doctype html>
@@ -34,12 +36,13 @@ Save the code block below as `viewer-template.html` in your tools folder (see Se
 </style>
 <script type="importmap">
 { "imports": {
-  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  "three": "THREE_MODULE_URL",
+  "three/addons/": "THREE_ADDONS_URL"
 } }
 </script>
 </head>
 <body>
+<div id="plan-data" data-plan="__PLAN_ATTR__" hidden></div>
 <div id="app"></div>
 <aside id="panel" aria-label="Plan controls">
   <h1 id="title"></h1>
@@ -61,7 +64,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-const PLAN = __PLAN_JSON__;
+const PLAN = JSON.parse(document.getElementById('plan-data').dataset.plan);
 
 const H = PLAN.ceiling || 2.6;
 const FLOOR = { cement: 0xd6d1c8, wood: 0xd9b98f, tile: 0xe6e8e8, carpet: 0xcfc4b4 };
@@ -114,7 +117,8 @@ const wallMat = mat(0xf7f5f0), glassMat = new THREE.MeshStandardMaterial({ color
 function slab(w, h, d, m) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.castShadow = o.receiveShadow = true; return o; }
 function label(text, x, y, z, sub) {
   const el = document.createElement('div'); el.className = 'label3d';
-  el.innerHTML = sub ? `${text} <span class="size">${sub}</span>` : text;
+  el.textContent = text;
+  if (sub) { const s = document.createElement('span'); s.className = 'size'; s.textContent = ' ' + sub; el.appendChild(s); }
   const o = new CSS2DObject(el); o.position.set(x, y, z); labelGroup.add(o); return o;
 }
 
@@ -147,7 +151,7 @@ for (const r of PLAN.rooms) {
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const area = Math.abs(r.polygon.reduce((s, [x, y], i) => { const [x2, y2] = r.polygon[(i + 1) % r.polygon.length]; return s + x * y2 - x2 * y; }, 0) / 2);
   roomCentres[r.name] = { x: cx, y: cy, size: Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys) };
-  label(r.name, cx, 0.05, cy, `${area.toFixed(1)} m²`);
+  label(r.name, cx, 0.05, cy, area.toFixed(1) + ' sq m');
 }
 
 for (const f of PLAN.furniture || []) {
