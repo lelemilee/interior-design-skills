@@ -10,8 +10,9 @@ can see at a glance whether walls line up. Without a picture it draws a clean
 top-down plan instead.
 
 Usage:
-  python overlay_check.py plan.json --out check.png --image floorplan.jpg --scale 52 --origin 40,35
-  python overlay_check.py plan.json --out plan.png              (plain drawing, 80 px per metre)
+  python overlay_check.py plan.json --out CHECK_PICTURE --image FLOOR_PLAN_PICTURE --scale 52 --origin 40,35
+  python overlay_check.py plan.json --out PLAN_PICTURE           (plain drawing, 80 px per metre)
+Picture paths end in .png or .jpg.
 
 --scale is pixels per metre in the picture. --origin is the pixel where plan
 point (0, 0) sits. Needs Pillow (pip install pillow).
@@ -26,11 +27,10 @@ FLOOR = {"cement": (214, 209, 200), "wood": (217, 185, 143), "tile": (222, 226, 
 
 
 def font(size):
-    for name in ("DejaVuSans.ttf", "Arial.ttf", "arial.ttf"):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            continue
+    try:
+        return ImageFont.load_default(size)
+    except TypeError:  # Pillow older than 10.1
+        pass
     return ImageFont.load_default()
 
 
@@ -92,7 +92,7 @@ def main():
         cy = sum(p[1] for p in pts) / len(pts)
         area = abs(sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))) / 2
         d.text(P(cx, cy), r["name"], fill=(30, 30, 30, 255), font=f_room, anchor="md")
-        d.text(P(cx, cy + 0.08), f"{area:.1f} m²", fill=(90, 90, 90, 255), font=f_small, anchor="ma")
+        d.text(P(cx, cy + 0.08), f"{area:.1f} sq m", fill=(90, 90, 90, 255), font=f_small, anchor="ma")
 
     bar = P(min(xs), max(ys) + 0.35)
     d.line([bar, (bar[0] + s, bar[1])], fill=(30, 30, 30, 255), width=3)

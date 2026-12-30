@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 958 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 960 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -949,9 +949,11 @@ def main(argv=None):
         if args.build_only:
             continue
         suffix = "-evening" if ev else ""
-        path = os.path.abspath(os.path.join(args.out, f"{args.style}-{name}{suffix}.png"))
-        scene.render.filepath = path
+        stem = os.path.abspath(os.path.join(args.out, f"{args.style}-{name}{suffix}"))
+        scene.render.filepath = stem
+        scene.render.use_file_extension = True
         bpy.ops.render.render(write_still=True)
+        path = stem + scene.render.file_extension
         written.append(path)
         print("wrote", path)
     if args.save_blend:

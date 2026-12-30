@@ -8,7 +8,7 @@ Save the code block below as `build_board.py` in your tools folder (see Set up t
 Usage: python build_board.py --renders renders --out board.html [--styles styles.json] [--title "My flat"]
 
 For each style in styles.json that has at least one picture in --renders
-(named <style>-<camera>.png, as render_room.py writes them), the page shows
+(PNG pictures named <style>-<camera>, as render_room.py writes them), the page shows
 the pictures, the palette, materials, furniture and lighting notes.
 Pictures are linked by relative path, so keep board.html next to the folder
 or pass --embed to put them inside the file.
@@ -75,7 +75,7 @@ def main():
             f'<dl><dt>Materials</dt><dd>{e(st["materials"])}</dd><dt>Furniture</dt><dd>{e(st["furniture"])}</dd>'
             f'<dt>Lighting</dt><dd>{e(st["lighting"])}</dd></dl></section>')
     if not cards:
-        raise SystemExit(f"No renders found in {a.renders}. Expected files like japandi-living.png")
+        raise SystemExit(f"No renders found in {a.renders}. Expected PNG files named like japandi-living")
     page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{e(a.title)}</title><style>{CSS}</style></head><body><main><h1>{e(a.title)}</h1>'
             f'<p class="lead">Same layout, different styles. Pictures are quick Blender renders, so treat colours as a guide.</p>'

@@ -64,7 +64,7 @@ Options:
 | `--exposure -0.3` | darker or brighter, in stops |
 | `--save-blend file.blend` | keep the scene to open in Blender later |
 
-Output files are `<out>/<style>-<camera>.png` (plus `-evening`), `<style>-overview.png` and `<style>-flat.png`.
+Output files are PNG pictures in the `--out` folder, named `<style>-<camera>` (plus `-evening`), `<style>-overview` and `<style>-flat`.
 
 ## Workflow
 
