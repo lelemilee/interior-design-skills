@@ -1,8 +1,8 @@
 # `viewer-template.html`
 
-Save the code block below as `viewer-template.html` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 215 lines long. It is the viewer page that `make_viewer.py` fills in. `__PLAN_ATTR__` and `__TITLE__` are replaced with the plan.
+Save the code block below as `viewer-template.html` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 213 lines long. It is the viewer page that `make_viewer.py` fills in. `__PLAN_ATTR__` and `__TITLE__` are replaced with the plan.
 
-Before saving, replace `THREE_MODULE_URL` with the web address of the three.js 0.170.0 module build (the file `build/three.module.js`) on a public package CDN such as unpkg or jsDelivr, and `THREE_ADDONS_URL` with the address of the same version's `examples/jsm/` folder, ending with a slash. This keeps the line count the same. If the finished page stays blank, the browser console will show that one of these addresses is wrong or blocked.
+Before saving, replace `THREE_MODULE_URL` with the web address of the three.js 0.170.0 module build (the file `build/three.module.js`) on a public CDN such as unpkg or jsDelivr, and `THREE_ADDONS_URL` with the address of the same version's `examples/jsm/` folder, ending with a slash. This keeps the line count the same. If the finished page stays blank, the browser console will show that one of these addresses is wrong or blocked.
 
 ```html
 <!doctype html>
@@ -12,26 +12,26 @@ Before saving, replace `THREE_MODULE_URL` with the web address of the three.js 0
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-  :root { color-scheme: light; --ink: #2b2a27; --muted: #77736b; --panel: #fbfaf7; --line: #e4e0d8; --accent: #b5613a; }
+  :root { color-scheme: light; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; color: var(--ink); background: #efece6; }
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; color: #2b2a27; background: #efece6; }
   #app { position: fixed; inset: 0; }
   #panel { position: fixed; top: 12px; left: 12px; width: 260px; max-height: calc(100% - 24px); overflow: auto;
-           background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.08); }
+           background: #fbfaf7; border: 1px solid #e4e0d8; border-radius: 12px; padding: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.08); }
   h1 { font-size: 16px; margin: 0 0 2px; }
-  .note { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; }
+  .note { color: #77736b; font-size: 12px; margin: 0 0 12px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #77736b; margin: 14px 0 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; }
-  button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
-           background: #fff; color: var(--ink); cursor: pointer; transition: background .15s, transform .05s; }
+  button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #e4e0d8;
+           background: #fff; color: #2b2a27; cursor: pointer; transition: background .15s, transform .05s; }
   button:hover { background: #f3efe8; }
   button:active { transform: translateY(1px); background: #ebe5db; }
-  button:focus-visible, input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-  button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:focus-visible, input:focus-visible + span { outline: 2px solid #b5613a; outline-offset: 2px; }
+  button[aria-pressed="true"] { background: #2b2a27; color: #fff; border-color: #2b2a27; }
   label { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; }
-  .label3d { font-size: 12px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.85); color: var(--ink); pointer-events: none; white-space: nowrap; }
-  .size { color: var(--muted); }
-  #hint { position: fixed; right: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: rgba(251,250,247,.9); padding: 6px 10px; border-radius: 8px; }
+  .label3d { font-size: 12px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.85); color: #2b2a27; pointer-events: none; white-space: nowrap; }
+  .size { color: #77736b; }
+  #hint { position: fixed; right: 12px; bottom: 12px; font-size: 12px; color: #77736b; background: rgba(251,250,247,.9); padding: 6px 10px; border-radius: 8px; }
   @media (max-width: 640px) { #panel { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 42%; border-radius: 12px 12px 0 0; } #hint { display: none; } }
 </style>
 <script type="importmap">
@@ -213,10 +213,8 @@ function resize() {
   renderer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-const params = new URLSearchParams(location.search);
-params.get('view') === 'top' ? viewTop() : view3d();
+view3d();
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); });
-window.__ready = true;
 </script>
 </body>
 </html>

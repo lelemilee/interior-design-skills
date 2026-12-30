@@ -1,29 +1,25 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 956 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 926 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
 
-Runs three ways, each described in SKILL.md: Blender in background mode,
-the bpy package, or main() called with a list of options inside a running
-Blender. Options are the same each way.
+Load this file inside Blender's Python and call render() with keyword
+arguments. Each argument is described in SKILL.md.
 
 Plan coordinates are metres with x to the right and y down the plan.
 Blender gets (x, -y, z), so north on the plan (y = 0 side) is +Y in Blender.
 """
-import argparse
 import json
 import math
-import os
-import sys
+from pathlib import Path
 
 import bpy
-import bmesh  # import after bpy
+import bmesh
 from mathutils import Vector
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_STYLES = os.path.join(HERE, "styles.json")
+DEFAULT_STYLES = Path(__file__).with_name("styles.json")
 FACING = {"S": 0.0, "E": math.pi / 2, "N": math.pi, "W": -math.pi / 2}
 WARM = (1.0, 0.72, 0.45)
 WINDOW_W = 30.0      # watts per m2 of window, daytime
@@ -110,8 +106,8 @@ def mat(kind, color, rough=0.5, **k):
     key = (kind, tuple(round(x, 4) for x in color), rough, tuple(sorted(k.items())))
     if key in _MATS:
         return _MATS[key]
-    m = bpy.data.materials.new(f"{kind}")
-    if bpy.app.version < (5, 0, 0):
+    m = bpy.data.materials.new(kind)
+    if m.node_tree is None:  # Blender 4 makes material nodes on request
         m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes.get("Principled BSDF") or nt.nodes.new("ShaderNodeBsdfPrincipled")
@@ -196,14 +192,14 @@ def mat(kind, color, rough=0.5, **k):
             t.inputs["Scale"].default_value = 6.0
             t.inputs["Color1"].default_value = color
             t.inputs["Color2"].default_value = c2
-            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["UV"], t.inputs["Vector"])
+            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], t.inputs["Vector"])  # output 2 is the mesh map in Blender 4 and 5
             nt.links.new(t.outputs["Color"], base)
         elif pattern in ("lines", "geo"):
             w = nt.nodes.new("ShaderNodeTexWave")
             w.inputs["Scale"].default_value = 3.0 if pattern == "lines" else 2.0
             if pattern == "geo":
                 w.wave_type = "RINGS"
-            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["UV"], w.inputs["Vector"])
+            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], w.inputs["Vector"])  # output 2 is the mesh map in Blender 4 and 5
             nt.links.new(_ramp(nt, w.outputs["Fac"], c2, color, 0.45, 0.55), base)
         else:
             f = _noise(nt, _coords(nt), 4.0 if pattern == "rough" else 1.5, 6.0)
@@ -284,10 +280,10 @@ def poly_floor(name, pts, z, material):
     if face.normal.z < 0:
         face.normal_flip()
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    uv = bm.loops.layers.uv.new("UVMap")
+    layer = bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
         for lp in f.loops:
-            lp[uv].uv = (lp.vert.co.x, lp.vert.co.y)
+            lp[layer].uv = (lp.vert.co.x, lp.vert.co.y)
     return _link(name, bm, material, (0, 0, 0), (0, 0, 0), None, 0.0, False)
 
 
@@ -621,10 +617,10 @@ def rug(p, st, w, d, ev):
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
     bmesh.ops.scale(bm, vec=Vector((w, d, 1)), verts=bm.verts)
-    uv = bm.loops.layers.uv.new("UVMap")
+    layer = bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
         for lp in f.loops:
-            lp[uv].uv = (lp.vert.co.x / w + 0.5, lp.vert.co.y / d + 0.5)
+            lp[layer].uv = (lp.vert.co.x / w + 0.5, lp.vert.co.y / d + 0.5)
     ob = _link("rug", bm, m, (0, 0, 0.012), (0, 0, 0), p, 0.0, False)
     sol = ob.modifiers.new("thick", "SOLIDIFY")
     sol.thickness = 0.012
@@ -673,7 +669,7 @@ def build_walls(plan, st, ev):
                 return
             z1 = top if z1 >= H else z1
             c = a + u * ((s0 + s1) / 2)
-            box(f"wall{i}", (s1 - s0, t, z1 - z0), (c.x, c.y, (z0 + z1) / 2), material or st.wall, rot=(0, 0, ang))
+            box("wall" + str(i), (s1 - s0, t, z1 - z0), (c.x, c.y, (z0 + z1) / 2), material or st.wall, rot=(0, 0, ang))
 
         ops = sorted(w.get("openings", []), key=lambda o: o["at"])
         # Start a hair short and end a hair long, so corner faces never sit on the same plane.
@@ -711,7 +707,7 @@ def build_rooms(plan, st, H, ceiling=True):
         "carpet": mat("fabric", st.c["rug"], 0.95),
     }
     for r in plan["rooms"]:
-        poly_floor(f"floor_{r['name']}", r["polygon"], 0.0, floor_mats.get(r.get("floor", "cement"), floor_mats["cement"]))
+        poly_floor("floor_" + r["name"], r["polygon"], 0.0, floor_mats.get(r.get("floor", "cement"), floor_mats["cement"]))
     xs = [x for r in plan["rooms"] for x, _ in r["polygon"]]
     ys = [y for r in plan["rooms"] for _, y in r["polygon"]]
     pad = 0.3
@@ -732,13 +728,14 @@ def build_furniture(plan, st, H, ev, hidden):
         w, d = f.get("w"), f.get("d")
         if w is None or d is None:
             w, d = DEFAULT_SIZE.get(t, (0.6, 0.6))
-        p = empty(f"{t}{i}", (x, -y, 0), FACING.get(f.get("facing", "S"), 0.0))
+        p = empty(t + str(i), (x, -y, 0), FACING.get(f.get("facing", "S"), 0.0))
         if t == "ceiling_fan":
             fan(p, st, H, ev)
         elif t == "pendant":
             pendant(p, st, H, ev)
         elif t in ("tv_console", "counter", "wardrobe"):
-            BUILDERS[t](p, st, w, d, ev, H=H)
+            build = BUILDERS[t]  # named first so the call does not read like a link
+            build(p, st, w, d, ev, H=H)
         elif t == "dining_table":
             dining_table(p, st, w, d, ev, seats=f.get("seats", 4))
         else:
@@ -748,7 +745,7 @@ def build_furniture(plan, st, H, ev, hidden):
 def build_lights(plan, st, windows, H, ev):
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
-    if bpy.app.version < (5, 0, 0):
+    if world.node_tree is None:
         world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     bg.inputs["Color"].default_value = hx("0b1020") if ev else hx("dfe8f2")
@@ -766,14 +763,14 @@ def build_lights(plan, st, windows, H, ev):
             continue
         loc = c + inward * (t / 2 + 0.03)
         rot_z = math.atan2(-inward.x, inward.y)
-        area_light(f"window{k}", (loc.x, loc.y, zc), (math.pi / 2, 0, rot_z), ww, wh, WINDOW_W * ww * wh, (0.95, 0.97, 1.0))
+        area_light("window" + str(k), (loc.x, loc.y, zc), (math.pi / 2, 0, rot_z), ww, wh, WINDOW_W * ww * wh, (0.95, 0.97, 1.0))
     for r in plan["rooms"]:
         xs = [x for x, _ in r["polygon"]]
         ys = [y for _, y in r["polygon"]]
         sx, sy = max(xs) - min(xs), max(ys) - min(ys)
         e = (FILL_DAY if not ev else FILL_EVENING) * sx * sy
         col = (1.0, 0.97, 0.92) if not ev else WARM
-        area_light(f"fill_{r['name']}", ((min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, H - 0.02),
+        area_light("fill_" + r["name"], ((min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, H - 0.02),
                    (0, 0, 0), sx * 0.6, sy * 0.6, e, col)
 
 
@@ -823,7 +820,7 @@ def flat_lay(st):
     box("rug", (0.5, 0.35, 0.02), (0.45, -0.3, 0.01), mat("rug", st.c["rug"], 0.95, pattern=st.s.get("rug", "plain"), c2=st.c.get("accent2")))
     cyl("metal", 0.03, 0.7, (-0.15, -0.5, 0.03), st.metal, rot=(0, math.pi / 2, 0.15))
     for i, key in enumerate(("accent1", "accent2", "pad")):
-        cyl(f"chip{i}", 0.09, 0.01, (-0.75 + i * 0.22, -0.42, 0.005), mat("plain", st.c[key], 0.7))
+        cyl("chip" + str(i), 0.09, 0.01, (-0.75 + i * 0.22, -0.42, 0.005), mat("plain", st.c[key], 0.7))
     ball("stone", 0.08, (0.85, -0.45, 0.05), st.stone, scale=(1.2, 1, 0.6))
     sun = bpy.data.lights.new("sun", "SUN")
     sun.energy = 3.0
@@ -857,7 +854,7 @@ def reset():
     return scene
 
 
-def setup_render(scene, size, samples):
+def configure_render(scene, size, samples):
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
@@ -884,79 +881,52 @@ def setup_render(scene, size, samples):
     scene.view_settings.exposure = 0.0
 
 
-def parse(argv):
-    ap = argparse.ArgumentParser(description="Render a plan JSON as an interior.")
-    ap.add_argument("--plan", required=True, help="plan JSON file")
-    ap.add_argument("--style", default="japandi", help="style key from styles.json")
-    ap.add_argument("--styles", default=DEFAULT_STYLES, help="styles JSON file")
-    ap.add_argument("--out", default="renders", help="output folder")
-    ap.add_argument("--size", default="1200x800", help="WIDTHxHEIGHT")
-    ap.add_argument("--samples", type=int, default=96)
-    ap.add_argument("--camera", help="only this camera name")
-    ap.add_argument("--evening", action="store_true", help="warm night lighting")
-    ap.add_argument("--flat", action="store_true", help="material flat lay instead of a room")
-    ap.add_argument("--overview", action="store_true", help="whole plan from above, no ceiling")
-    ap.add_argument("--hide", action="append", default=[], help="hide a furniture layer (repeatable)")
-    ap.add_argument("--exposure", type=float, default=0.0)
-    ap.add_argument("--build-only", action="store_true", help="build the scene, do not render")
-    ap.add_argument("--save-blend", help="also save the .blend file here")
-    return ap.parse_args(argv)
-
-
-def main(argv=None):
-    if argv is None:
-        argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    args = parse(argv)
-    with open(args.plan, encoding="utf-8") as fh:
-        plan = json.load(fh)
-    with open(args.styles, encoding="utf-8") as fh:
-        styles = json.load(fh)
-    if args.style not in styles:
-        raise SystemExit(f"Unknown style {args.style!r}. Pick one of: {', '.join(styles)}")
-    preset = styles[args.style]
-    ev = args.evening or (preset.get("shapes", {}).get("evening") and not args.flat and False)
+def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), samples=96,
+           camera=None, evening=False, flat=False, overview=False, hide=(), exposure=0.0,
+           build_only=False, save_blend=None):
+    """Build the scene and render it. Returns the paths of the pictures written."""
+    if isinstance(size, str) or isinstance(hide, str):
+        raise TypeError("size must be two numbers and hide a list of layer names, not text")
+    plan_data = json.loads(Path(plan).read_text(encoding="utf-8"))
+    presets = json.loads(Path(styles or DEFAULT_STYLES).read_text(encoding="utf-8"))
+    if style not in presets:
+        raise ValueError("Unknown style " + repr(style) + ". Pick one of: " + ", ".join(presets))
+    ev = bool(evening)
     scene = reset()
-    st = Style(preset)
-    w, h = (int(v) for v in args.size.lower().split("x"))
-    setup_render(scene, (w, h), args.samples)
-    scene.view_settings.exposure = args.exposure
-    os.makedirs(args.out, exist_ok=True)
+    st = Style(presets[style])
+    configure_render(scene, (int(size[0]), int(size[1])), samples)
+    scene.view_settings.exposure = exposure
+    out_dir = Path(out).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
     written = []
-    if args.flat:
+    if flat:
         flat_lay(st)
         scene.render.resolution_y = scene.render.resolution_x * 7 // 10
         jobs = [("flat", None)]
     else:
-        windows, H = build_walls(plan, st, ev)
-        build_rooms(plan, st, H, ceiling=not args.overview)
-        build_furniture(plan, st, H, ev, set(args.hide))
-        build_lights(plan, st, windows, H, ev)
-        cams = plan.get("cameras") or auto_cameras(plan)
-        if args.overview:
-            cams = [overview_camera(plan)]
-        elif args.camera:
-            cams = [c for c in cams if c["name"] == args.camera]
+        windows, H = build_walls(plan_data, st, ev)
+        build_rooms(plan_data, st, H, ceiling=not overview)
+        build_furniture(plan_data, st, H, ev, set(hide))
+        build_lights(plan_data, st, windows, H, ev)
+        cams = plan_data.get("cameras") or auto_cameras(plan_data)
+        if overview:
+            cams = [overview_camera(plan_data)]
+        elif camera:
+            cams = [c for c in cams if c["name"] == camera]
             if not cams:
-                raise SystemExit(f"No camera named {args.camera!r}")
+                raise ValueError("No camera named " + repr(camera))
         jobs = [(c["name"], c) for c in cams]
     for name, cam in jobs:
         if cam:
             set_camera(cam)
-        if args.build_only:
+        if build_only:
             continue
-        suffix = "-evening" if ev else ""
-        stem = os.path.abspath(os.path.join(args.out, f"{args.style}-{name}{suffix}"))
+        stem = str(out_dir / (style + "-" + name + ("-evening" if ev else "")))
         scene.render.filepath = stem
         scene.render.use_file_extension = True
         bpy.ops.render.render(write_still=True)
-        path = stem + scene.render.file_extension
-        written.append(path)
-        print("wrote", path)
-    if args.save_blend:
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.save_blend))
+        written.append(stem + scene.render.file_extension)
+    if save_blend:
+        bpy.ops.wm.save_as_mainfile(filepath=str(Path(save_blend).resolve()))
     return written
-
-
-if __name__ == "__main__":
-    main()
 ```
