@@ -4,7 +4,7 @@ Plan a home with Claude, from a floor plan to a 3D model to interior design rend
 
 ![Whole-home overview of the sample flat](docs/images/overview.jpg)
 
-Two skills, packaged as one Claude Code plugin:
+Two skills, packaged as one Claude Code plugin called Shiba Home Studio:
 
 | Skill | What it does |
 |---|---|
@@ -47,12 +47,12 @@ The other presets are wabi-sabi, Scandinavian and modern luxe. Every material is
 
 ```
 /plugin marketplace add lelemilee/interior-design-skills
-/plugin install lelemilee-home-design@interior-design-skills
+/plugin install shiba-home-studio@interior-design-skills
 ```
 
 ### Copy the skills by hand
 
-Copy the two folders in `plugins/lelemilee-home-design/skills/` into `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
+Copy the two folders in `plugins/shiba-home-studio/skills/` into `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
 
 ### Claude apps
 

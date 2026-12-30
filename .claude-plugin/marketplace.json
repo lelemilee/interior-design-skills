@@ -9,8 +9,8 @@
   },
   "plugins": [
     {
-      "name": "lelemilee-home-design",
-      "source": "./plugins/lelemilee-home-design",
+      "name": "shiba-home-studio",
+      "source": "./plugins/shiba-home-studio",
       "description": "Floor plan to 3D model, and Blender interior renders in seven styles with a mood board.",
       "version": "1.0.0",
       "category": "design",
