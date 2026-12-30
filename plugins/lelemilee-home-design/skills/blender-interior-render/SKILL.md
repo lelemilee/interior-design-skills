@@ -16,7 +16,11 @@ Build a room scene in Blender from a plan JSON and render it in a chosen style. 
 
 ## Set up the tools
 
-The tools ship as Markdown so the plugin holds no scripts. Before the first run, make a tools folder in the working folder (for example `home-tools`). For each file in `references/code/`, save its one code block under the file name in its title, exactly as written, and copy `assets/styles.json` into the same folder. Do this once per working folder.
+Do this once per working folder. Make a tools folder in it (for example `home-tools`). For each file in `references/code/`, save its one code block under the file name in its title, exactly as written, and copy `assets/styles.json` into the same folder. Check that each saved file has the line count given above its code block, then run:
+```
+python -m py_compile home-tools/*.py
+```
+No output means the Python files are complete.
 
 ## What you need
 

@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 958 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.

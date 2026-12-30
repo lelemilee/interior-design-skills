@@ -1,6 +1,6 @@
 # `overlay_check.py`
 
-Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow.
+Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 100 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow.
 
 ```python
 """Check a plan JSON against the floor plan picture it came from.

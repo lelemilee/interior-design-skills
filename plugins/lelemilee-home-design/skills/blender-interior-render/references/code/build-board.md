@@ -1,6 +1,6 @@
 # `build_board.py`
 
-Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
+Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 85 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
 
 ```python
 """Build a one-page mood board (HTML) comparing the rendered styles.

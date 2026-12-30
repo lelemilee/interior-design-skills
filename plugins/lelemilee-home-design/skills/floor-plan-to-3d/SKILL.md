@@ -17,7 +17,11 @@ Turn a floor plan into a plan JSON (walls, openings, rooms, furniture, cameras) 
 
 ## Set up the tools
 
-The tools ship as Markdown so the plugin holds no scripts. Before the first run, make a tools folder in the working folder (for example `home-tools`). For each file in `references/code/`, save its one code block under the file name in its title, exactly as written. Then run the tools from that folder. Do this once per working folder.
+Do this once per working folder. Make a tools folder in it (for example `home-tools`). For each file in `references/code/`, save its one code block under the file name in its title, exactly as written. Check that each saved file has the line count given above its code block, then run:
+```
+python -m py_compile home-tools/*.py
+```
+No output means the Python files are complete.
 
 ## Workflow
 
