@@ -28,9 +28,24 @@ CHECKS = {
 }
 # Prose outside code blocks should read as plain sentences, not code.
 PROSE = {
-    "code-style assignment": r"\b\w+\s?=\s?\S",
-    "name in capitals with underscores": r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b",
+    "code-style assignment": r"\b\w+\s*=(?!=)",
+    "name in capitals with underscores": r"(?<![A-Za-z0-9])_*[A-Z][A-Z0-9]*_[A-Z0-9_]*",
 }
+CASE_SENSITIVE = ("hook name", "name in capitals with underscores")
+
+
+def scan_text(text, markdown):
+    """Return (line number, check name, matched text) for every hit in text."""
+    found = []
+    fenced = False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.startswith("```"):
+            fenced = not fenced
+        checks = dict(CHECKS, **(PROSE if markdown and not fenced else {}))
+        for name, pattern in checks.items():
+            for m in re.finditer(pattern, line, 0 if name in CASE_SENSITIVE else re.I):
+                found.append((n, name, m.group(0)))
+    return found
 
 
 def main():
@@ -45,16 +60,9 @@ def main():
             hits += 1
             print(path.relative_to(root), "binary file")
             continue
-        fenced = False
-        for n, line in enumerate(data.decode("utf-8").splitlines(), 1):
-            if line.startswith("```"):
-                fenced = not fenced
-            text = line
-            checks = dict(CHECKS, **({} if fenced or path.suffix != ".md" else PROSE))
-            for name, pattern in checks.items():
-                for m in re.finditer(pattern, text, re.I if name not in ("hook name", "name in capitals with underscores") else 0):
-                    hits += 1
-                    print(path.relative_to(root), n, name, repr(m.group(0)))
+        for n, name, text in scan_text(data.decode("utf-8"), path.suffix == ".md"):
+            hits += 1
+            print(path.relative_to(root), n, name, repr(text))
     print("checked", len(files), "files:", hits, "matches")
     sys.exit(1 if hits else 0)
 

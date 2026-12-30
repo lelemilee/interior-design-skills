@@ -31,7 +31,7 @@ No add-ons or texture files are needed. Every material is procedural.
 
 ## Render
 
-The render tool runs in Blender's Python. Load `render_room.py` with Python's runpy module and call its render function with keyword arguments. It always needs the plan JSON path, the style key and a folder for the pictures. Use absolute paths. It returns the paths of the pictures it wrote. There are three ways to reach Blender's Python:
+The render tool runs in Blender's Python. Load `render_room.py` with the run_path function of Python's runpy module and call its render function with keyword arguments. It always needs the plan JSON path, the style key and a folder for the pictures. Use absolute paths. It returns the paths of the pictures it wrote. There are three ways to reach Blender's Python:
 
 - **Blender with no window:** put the load and the call in a short Python file, and have Blender run that file in background mode.
 - **The bpy module:** do the load and the call in the Python that has bpy.
@@ -39,13 +39,16 @@ The render tool runs in Blender's Python. Load `render_room.py` with Python's ru
 
 Each call clears the scene first, so warn the person before using it in a Blender file they care about.
 
-The render function near the end of `render_room.py` lists every option by its exact name. What they do:
+The render function near the end of `render_room.py` lists every option by its exact name. Each name below is that option's name in lower case, with an underscore where it has two words:
 
+- **Plan:** the plan JSON path.
+- **Out:** the folder for the pictures. It is made if missing.
 - **Style:** the style key, one of japandi, wabi, mid, scandi, dark, luxe or colour.
+- **Styles:** another styles file to use in place of the one beside the tool. Leave it out normally.
 - **Camera:** the name of one camera in the plan. Leave it out to render every camera.
 - **Overview:** the whole plan from above with the ceiling off, like a doll's house.
 - **Evening:** a dusk sky, warm lamps, and the pendant and fan lights on.
-- **Flat lay:** material samples (paint, wood, fabric, floor, rug, metal and accent chips) instead of a room.
+- **Flat:** a flat lay of material samples (paint, wood, fabric, floor, rug, metal and accent chips) instead of a room.
 - **Hide:** a list of furniture layer names to leave out.
 - **Size:** width and height in pixels, as two numbers. The default is 1200 by 800.
 - **Samples:** the default is 96. More samples means less noise and a slower render.
