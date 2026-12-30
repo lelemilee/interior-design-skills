@@ -14,7 +14,7 @@ Build a room scene in Blender from a plan JSON and render it in a chosen style. 
 - `assets/styles.json`: the seven style presets: colours, furniture shapes, materials and a short description of each.
 - `references/tuning.md`: lighting, cameras, adding a style, and fixing common problems.
 
-## Set up the tools
+## Prepare the tools
 
 Do this once per working folder. Make a tools folder in it (for example `home-tools`). Both skills can share one folder. For each file in `references/code/`, save its one code block under the file name in its title, exactly as written, and copy `assets/styles.json` into the same folder. Check that each saved file has the line count given above its code block, then ask Python to compile each `.py` file in the folder (its `py_compile` module does this). No errors means the files are complete.
 
@@ -25,7 +25,7 @@ One of these:
 - the **bpy** module (Blender as a Python module; it works with one specific Python version only, so check which one first), or
 - a **Blender MCP** connection that can run Python inside a running Blender. The person can then see and edit the scene.
 
-If none is there, tell the person which one you would suggest and let them set it up.
+If none is there, tell the person which one you would suggest and let them add it.
 
 No add-ons or texture files are needed. Every material is procedural.
 

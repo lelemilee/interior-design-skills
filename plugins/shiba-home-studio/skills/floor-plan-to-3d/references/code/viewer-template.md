@@ -1,6 +1,6 @@
 # `viewer-template.html`
 
-Save the code block below as `viewer-template.html` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 213 lines long. It is the viewer page that `make_viewer.py` fills in. `__PLAN_ATTR__` and `__TITLE__` are replaced with the plan.
+Save the code block below as `viewer-template.html` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 213 lines long. It is the viewer page that `make_viewer.py` fills in. `__PLAN_ATTR__` and `__TITLE__` are replaced with the plan.
 
 Before saving, replace `THREE_MODULE_URL` with the web address of the three.js 0.170.0 module build (the file `build/three.module.js`) on a public CDN such as unpkg or jsDelivr, and `THREE_ADDONS_URL` with the address of the same version's `examples/jsm/` folder, ending with a slash. This keeps the line count the same. If the finished page stays blank, the browser console will show that one of these addresses is wrong or blocked.
 

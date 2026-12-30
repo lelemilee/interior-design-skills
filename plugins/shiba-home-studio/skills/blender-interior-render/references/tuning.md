@@ -30,4 +30,4 @@ Copy a block in `assets/styles.json` and change it:
 | Very noisy picture | Raise `samples`, or add light: rooms lit only by a small window are noisy |
 | Furniture inside a wall | Its `at` plus half its depth runs past the wall. Remember `w` and `d` swap direction when `facing` is `E` or `W` |
 | `ModuleNotFoundError: bmesh` | The code is not running in Blender's Python. Use Blender itself, or the `bpy` module, which includes `bmesh` |
-| Render takes very long | Lower `size` and `samples` for drafts. Cycles uses the CPU unless a GPU is set up in Blender's preferences |
+| Render takes very long | Lower `size` and `samples` for drafts. Cycles uses the CPU unless a GPU is chosen in Blender's preferences |

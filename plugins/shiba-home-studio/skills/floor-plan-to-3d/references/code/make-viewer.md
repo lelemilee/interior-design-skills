@@ -1,6 +1,6 @@
 # `make_viewer.py`
 
-Save the code block below as `make_viewer.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 46 lines long. It turns a plan JSON into one HTML file with a three.js 3D model. It needs `viewer-template.html` in the same folder.
+Save the code block below as `make_viewer.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 46 lines long. It turns a plan JSON into one HTML file with a three.js 3D model. It needs `viewer-template.html` in the same folder.
 
 ```python
 """Turn a plan JSON into a single HTML file with an interactive 3D model.

@@ -1,6 +1,6 @@
 # `overlay_check.py`
 
-Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 81 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
+Save the code block below as `overlay_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 83 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
 
 ```python
 """Check a plan JSON against the floor plan picture it came from.
@@ -28,6 +28,8 @@ def font(size):
 
 
 def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
+    if isinstance(origin, str):
+        raise TypeError("origin must be two numbers, x and y, not text")
     plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
     s = float(scale)
     xs = [p[0] for w in plan["walls"] for p in (w["from"], w["to"])]
@@ -75,7 +77,7 @@ def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
         pts = r["polygon"]
         cx = sum(p[0] for p in pts) / len(pts)
         cy = sum(p[1] for p in pts) / len(pts)
-        area = abs(sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))) / 2
+        area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
         d.text(P(cx, cy), r["name"], fill=(30, 30, 30, 255), font=f_room, anchor="md")
         d.text(P(cx, cy + 0.08), format(area, ".1f") + " sq m", fill=(90, 90, 90, 255), font=f_small, anchor="ma")
 

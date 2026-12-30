@@ -15,7 +15,7 @@ Turn a floor plan into a plan JSON (walls, openings, rooms, furniture, cameras) 
 - `references/code/viewer-template.md`: the viewer page `viewer-template.html` that `make_viewer.py` fills in.
 - `references/code/overlay-check.md`: code for `overlay_check.py`, which draws the plan on top of the source picture to check alignment, or draws a clean plan picture. Needs Pillow.
 
-## Set up the tools
+## Prepare the tools
 
 Do this once per working folder. Make a tools folder in it (for example `home-tools`). Both skills can share one folder. For each file in `references/code/`, save its one code block under the file name in its title, exactly as written. In `viewer-template.html`, replace the two three.js placeholders as described in `references/code/viewer-template.md`. Check that each saved file has the line count given above its code block, then ask Python to compile each `.py` file in the folder (its `py_compile` module does this). No errors means the files are complete.
 
@@ -27,9 +27,9 @@ Do this once per working folder. Make a tools folder in it (for example `home-to
    - Kitchen counters are about 0.6 m deep.
    Say plainly that sizes from a picture are estimates, and ask for one measured wall if the result will be used for buying furniture.
 2. **Write the plan JSON** following `references/plan-format.md`. Put the origin at the top left corner of the outer walls, x to the right, y down the page, in metres. Mark load-bearing or outer walls with `"structural": true`.
-3. **Check it against the picture.** In Python, load `overlay_check.py` with `runpy.run_path` and call its `draw` function with the plan JSON path, a new PNG file path for the check picture, `picture` (the plan picture, PNG or JPEG), `scale` (the picture's pixels per metre) and `origin` (the pixel x and y where plan point 0, 0 sits). Then look at the check picture. Walls are red, windows blue, doors orange. Fix the JSON until the lines sit on the walls in the picture. Show the person the overlay when you are not sure about a wall.
+3. **Check it against the picture.** In Python, load `overlay_check.py` with `runpy.run_path` and call its `draw` function with the plan JSON path, a new PNG file path for the check picture, `picture` (the plan picture, PNG or JPEG), `scale` (the picture's pixels per metre) and `origin=(x, y)`, the pixel where plan point 0, 0 sits, as two numbers. Then look at the check picture. Walls are red, windows blue, doors orange. Fix the JSON until the lines sit on the walls in the picture. Show the person the overlay when you are not sure about a wall.
 4. **Place furniture** with real sizes (`w` across the front, `d` front to back) and a `facing` direction. Put alternative ideas on a `layer` (for example "Guest bed" vs "Work from home") so they can be switched on and off.
-5. **Make the 3D model:** load `make_viewer.py` the same way and call its `build` function with the plan JSON path and a new HTML file path. It stops with a list of problems if a wall or room is incomplete or an opening does not fit its wall. The page has 3D and top views, a button per room, wall and label toggles, and a checkbox per layer. It loads three.js from the CDN you chose in setup, so it needs internet. Where the app can show HTML (an artifact or preview), show it there; otherwise hand over the file.
+5. **Make the 3D model:** load `make_viewer.py` the same way and call its `build` function with the plan JSON path and a new HTML file path. It stops with a list of problems if a wall or room is incomplete or an opening does not fit its wall. The page has 3D and top views, a button per room, wall and label toggles, and a checkbox per layer. It loads three.js from the CDN you chose when preparing the tools, so it needs internet. Where the app can show HTML (an artifact or preview), show it there; otherwise hand over the file.
 6. **Iterate.** Move things in the JSON and rebuild. When the layout feels right, offer realistic renders with `blender-interior-render`.
 
 A clean drawing of the plan (no source picture) is handy for sharing: call `draw` with only the plan JSON path and a new PNG file path.

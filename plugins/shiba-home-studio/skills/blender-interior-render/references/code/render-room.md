@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 924 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 926 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -192,14 +192,14 @@ def mat(kind, color, rough=0.5, **k):
             t.inputs["Scale"].default_value = 6.0
             t.inputs["Color1"].default_value = color
             t.inputs["Color2"].default_value = c2
-            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], t.inputs["Vector"])  # mesh map coordinates
+            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], t.inputs["Vector"])  # output 2 is the mesh map in Blender 4 and 5
             nt.links.new(t.outputs["Color"], base)
         elif pattern in ("lines", "geo"):
             w = nt.nodes.new("ShaderNodeTexWave")
             w.inputs["Scale"].default_value = 3.0 if pattern == "lines" else 2.0
             if pattern == "geo":
                 w.wave_type = "RINGS"
-            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], w.inputs["Vector"])  # mesh map coordinates
+            nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs[2], w.inputs["Vector"])  # output 2 is the mesh map in Blender 4 and 5
             nt.links.new(_ramp(nt, w.outputs["Fac"], c2, color, 0.45, 0.55), base)
         else:
             f = _noise(nt, _coords(nt), 4.0 if pattern == "rough" else 1.5, 6.0)
@@ -734,7 +734,7 @@ def build_furniture(plan, st, H, ev, hidden):
         elif t == "pendant":
             pendant(p, st, H, ev)
         elif t in ("tv_console", "counter", "wardrobe"):
-            build = BUILDERS[t]
+            build = BUILDERS[t]  # named first so the call does not read like a link
             build(p, st, w, d, ev, H=H)
         elif t == "dining_table":
             dining_table(p, st, w, d, ev, seats=f.get("seats", 4))
@@ -854,7 +854,7 @@ def reset():
     return scene
 
 
-def setup_render(scene, size, samples):
+def configure_render(scene, size, samples):
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
@@ -885,14 +885,16 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
            camera=None, evening=False, flat=False, overview=False, hide=(), exposure=0.0,
            build_only=False, save_blend=None):
     """Build the scene and render it. Returns the paths of the pictures written."""
-    plan = json.loads(Path(plan).read_text(encoding="utf-8"))
-    styles = json.loads(Path(styles or DEFAULT_STYLES).read_text(encoding="utf-8"))
-    if style not in styles:
-        raise ValueError("Unknown style " + repr(style) + ". Pick one of: " + ", ".join(styles))
+    if isinstance(size, str) or isinstance(hide, str):
+        raise TypeError("size must be two numbers and hide a list of layer names, not text")
+    plan_data = json.loads(Path(plan).read_text(encoding="utf-8"))
+    presets = json.loads(Path(styles or DEFAULT_STYLES).read_text(encoding="utf-8"))
+    if style not in presets:
+        raise ValueError("Unknown style " + repr(style) + ". Pick one of: " + ", ".join(presets))
     ev = bool(evening)
     scene = reset()
-    st = Style(styles[style])
-    setup_render(scene, (int(size[0]), int(size[1])), samples)
+    st = Style(presets[style])
+    configure_render(scene, (int(size[0]), int(size[1])), samples)
     scene.view_settings.exposure = exposure
     out_dir = Path(out).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -902,13 +904,13 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
         scene.render.resolution_y = scene.render.resolution_x * 7 // 10
         jobs = [("flat", None)]
     else:
-        windows, H = build_walls(plan, st, ev)
-        build_rooms(plan, st, H, ceiling=not overview)
-        build_furniture(plan, st, H, ev, set(hide))
-        build_lights(plan, st, windows, H, ev)
-        cams = plan.get("cameras") or auto_cameras(plan)
+        windows, H = build_walls(plan_data, st, ev)
+        build_rooms(plan_data, st, H, ceiling=not overview)
+        build_furniture(plan_data, st, H, ev, set(hide))
+        build_lights(plan_data, st, windows, H, ev)
+        cams = plan_data.get("cameras") or auto_cameras(plan_data)
         if overview:
-            cams = [overview_camera(plan)]
+            cams = [overview_camera(plan_data)]
         elif camera:
             cams = [c for c in cams if c["name"] == camera]
             if not cams:
