@@ -1,6 +1,6 @@
 # `build_board.py`
 
-Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 85 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
+Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 86 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
 
 ```python
 """Build a one-page mood board (HTML) comparing the rendered styles.
@@ -8,7 +8,7 @@ Save the code block below as `build_board.py` in your tools folder (see Set up t
 Usage: python build_board.py --renders renders --out board.html [--styles styles.json] [--title "My flat"]
 
 For each style in styles.json that has at least one picture in --renders
-(named <style>-<camera>.png, as render_room.py writes them), the page shows
+(PNG pictures named <style>-<camera>, as render_room.py writes them), the page shows
 the pictures, the palette, materials, furniture and lighting notes.
 Pictures are linked by relative path, so keep board.html next to the folder
 or pass --embed to put them inside the file.
@@ -21,6 +21,7 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PICTURE_TYPE = "png"  # render_room.py writes PNG pictures
 CSS = """
 :root{--ink:#2b2a27;--muted:#77736b;--line:#e4e0d8;--bg:#f6f4ef}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
@@ -43,7 +44,7 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 def img_src(path, embed, out_dir):
     if embed:
         with open(path, "rb") as fh:
-            return "data:image/png;base64," + base64.b64encode(fh.read()).decode()
+            return f"data:image/{PICTURE_TYPE};base64," + base64.b64encode(fh.read()).decode()
     return os.path.relpath(path, out_dir).replace(os.sep, "/")
 
 
@@ -61,7 +62,7 @@ def main():
     e = html.escape
     nav, rows, cards = [], [], []
     for key, st in styles.items():
-        pics = sorted(p for p in glob.glob(os.path.join(a.renders, f"{key}-*.png")))
+        pics = sorted(p for p in glob.glob(os.path.join(a.renders, f"{key}-*.{PICTURE_TYPE}")))
         if not pics:
             continue
         pics.sort(key=lambda p: ("flat" in p, "evening" in p, p))
@@ -75,7 +76,7 @@ def main():
             f'<dl><dt>Materials</dt><dd>{e(st["materials"])}</dd><dt>Furniture</dt><dd>{e(st["furniture"])}</dd>'
             f'<dt>Lighting</dt><dd>{e(st["lighting"])}</dd></dl></section>')
     if not cards:
-        raise SystemExit(f"No renders found in {a.renders}. Expected files like japandi-living.png")
+        raise SystemExit(f"No renders found in {a.renders}. Expected PNG files named like japandi-living")
     page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{e(a.title)}</title><style>{CSS}</style></head><body><main><h1>{e(a.title)}</h1>'
             f'<p class="lead">Same layout, different styles. Pictures are quick Blender renders, so treat colours as a guide.</p>'

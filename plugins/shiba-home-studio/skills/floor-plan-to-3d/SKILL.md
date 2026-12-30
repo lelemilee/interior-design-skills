@@ -33,17 +33,18 @@ No output means the Python files are complete.
 2. **Write the plan JSON** following `references/plan-format.md`. Put the origin at the top left corner of the outer walls, x to the right, y down the page, in metres. Mark load-bearing or outer walls with `"structural": true`.
 3. **Check it against the picture.** Run
    ```
-   python home-tools/overlay_check.py plan.json --image floorplan.png --scale PX_PER_M --origin X,Y --out check.png
+   python home-tools/overlay_check.py plan.json --image FLOOR_PLAN_PICTURE --scale PX_PER_M --origin X,Y --out CHECK_PICTURE
    ```
-   and look at `check.png`. Walls are red, windows blue, doors orange. Fix the JSON until the lines sit on the walls in the picture. Show the person the overlay when you are not sure about a wall.
+   Put the plan picture's path (PNG or JPEG) for FLOOR_PLAN_PICTURE and a new PNG file path for CHECK_PICTURE, then look at the check picture. Walls are red, windows blue, doors orange. Fix the JSON until the lines sit on the walls in the picture. Show the person the overlay when you are not sure about a wall.
 4. **Place furniture** with real sizes (`w` across the front, `d` front to back) and a `facing` direction. Put alternative ideas on a `layer` (for example "Guest bed" vs "Work from home") so they can be switched on and off.
 5. **Make the 3D model:** `python home-tools/make_viewer.py plan.json model.html`. The page has 3D and top views, a button per room, wall and label toggles, and a checkbox per layer. It loads three.js from a CDN, so it needs internet. Where the app can show HTML (an artifact or preview), show it there; otherwise hand over the file.
 6. **Iterate.** Move things in the JSON and rebuild. When the layout feels right, offer realistic renders with `blender-interior-render`.
 
 A clean drawing of the plan (no source picture) is handy for sharing:
 ```
-python home-tools/overlay_check.py plan.json --out plan.png
+python home-tools/overlay_check.py plan.json --out PLAN_PICTURE
 ```
+where PLAN_PICTURE is a new PNG file path.
 
 ## Good habits
 
