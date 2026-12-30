@@ -1,6 +1,6 @@
 # `overlay_check.py`
 
-Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 100 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
+Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 99 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
 
 ```python
 """Check a plan JSON against the floor plan picture it came from.
@@ -9,13 +9,12 @@ Draws the plan's walls, openings and room names on top of the picture, so you
 can see at a glance whether walls line up. Without a picture it draws a clean
 top-down plan instead.
 
-Usage:
-  python overlay_check.py plan.json --out CHECK_PICTURE --image FLOOR_PLAN_PICTURE --scale 52 --origin 40,35
-  python overlay_check.py plan.json --out PLAN_PICTURE           (plain drawing, 80 px per metre)
-Pictures can be PNG or JPEG files.
+Give the plan JSON path, then --out with a new PNG path. Add --image with the
+floor plan picture (PNG or JPEG), --scale and --origin to check alignment.
+Without --image it draws the plan alone at 80 px per metre.
 
 --scale is pixels per metre in the picture. --origin is the pixel where plan
-point (0, 0) sits. Needs Pillow 10.1 or newer (pip install pillow).
+point (0, 0) sits. Needs Pillow 10.1 or newer.
 """
 import argparse
 import json
@@ -42,7 +41,7 @@ def main():
     ap.add_argument("--scale", type=float, default=80.0, help="pixels per metre")
     ap.add_argument("--origin", default=None, help="pixel x,y of plan point 0,0")
     args = ap.parse_args()
-    with open(args.plan) as fh:
+    with open(args.plan, encoding="utf-8") as fh:
         plan = json.load(fh)
     s = args.scale
     xs = [p[0] for w in plan["walls"] for p in (w["from"], w["to"])]

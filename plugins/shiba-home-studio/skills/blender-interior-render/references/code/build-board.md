@@ -1,14 +1,15 @@
 # `build_board.py`
 
-Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 86 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
+Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 87 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
 
 ```python
 """Build a one-page mood board (HTML) comparing the rendered styles.
 
-Usage: python build_board.py --renders renders --out board.html [--styles styles.json] [--title "My flat"]
+Options: --renders (pictures folder), --out (new HTML file), --styles
+(defaults to styles.json next to this file), --title and --embed.
 
 For each style in styles.json that has at least one picture in --renders
-(PNG pictures named <style>-<camera>, as render_room.py writes them), the page shows
+(PNG pictures named style key, dash, camera, as render_room.py writes them), the page shows
 the pictures, the palette, materials, furniture and lighting notes.
 Pictures are linked by relative path, so keep board.html next to the folder
 or pass --embed to put them inside the file.
@@ -56,7 +57,7 @@ def main():
     ap.add_argument("--title", default="Style board")
     ap.add_argument("--embed", action="store_true")
     a = ap.parse_args()
-    with open(a.styles) as fh:
+    with open(a.styles, encoding="utf-8") as fh:
         styles = json.load(fh)
     out_dir = os.path.dirname(os.path.abspath(a.out))
     e = html.escape
@@ -67,7 +68,7 @@ def main():
             continue
         pics.sort(key=lambda p: ("flat" in p, "evening" in p, p))
         nav.append(f'<a href="#{e(key)}">{e(st["label"])}</a>')
-        rows.append(f"<tr><td><a href=\"#{e(key)}\">{e(st['label'])}</a></td><td>{e(st['tagline'])}</td><td>{e(st['lighting'])}</td></tr>")
+        rows.append(f"<tr><td><a href='#{e(key)}'>{e(st['label'])}</a></td><td>{e(st['tagline'])}</td><td>{e(st['lighting'])}</td></tr>")
         imgs = "".join(f'<img src="{img_src(p, a.embed, out_dir)}" alt="{e(st["label"])} {e(os.path.basename(p)[len(key) + 1:-4].replace("-", " "))}" loading="lazy">' for p in pics)
         sw = "".join(f'<div><span style="background:#{e(c)}"></span>{e(n)}</div>' for n, c in st["palette"])
         cards.append(
@@ -82,7 +83,7 @@ def main():
             f'<p class="lead">Same layout, different styles. Pictures are quick Blender renders, so treat colours as a guide.</p>'
             f'<nav>{"".join(nav)}</nav><table><tr><th>Style</th><th>Feel</th><th>Lighting</th></tr>{"".join(rows)}</table>'
             f'{"".join(cards)}</main></body></html>')
-    with open(a.out, "w") as fh:
+    with open(a.out, "w", encoding="utf-8") as fh:
         fh.write(page)
     print("wrote", a.out)
 
