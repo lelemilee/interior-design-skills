@@ -42,5 +42,23 @@ class WordChecks(unittest.TestCase):
         self.assertEqual(names("Render the living room in two styles."), [])
 
 
+class IconLine(unittest.TestCase):
+    LINE = '  "icon": "./.claude-plugin/icon.png",'
+
+    def test_icon_line_allowed_in_manifest(self):
+        self.assertEqual(scan_text(self.LINE, False, manifest=True), [])
+
+    def test_icon_line_flagged_elsewhere(self):
+        self.assertIn("picture or font file", [n for _, n, _ in scan_text(self.LINE, False)])
+
+    def test_only_the_icon_line_is_allowed(self):
+        text = self.LINE + '\n  "note": "icon.png https://example.com"'
+        hits = [n for n, _, _ in scan_text(text, False, manifest=True)]
+        self.assertTrue(hits and set(hits) == {2})
+
+    def test_icon_outside_plugin_folder_is_flagged(self):
+        self.assertTrue(scan_text('  "icon": "https://example.com/icon.png",', False, manifest=True))
+
+
 if __name__ == "__main__":
     unittest.main()

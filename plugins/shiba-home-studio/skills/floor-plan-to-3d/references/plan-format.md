@@ -66,7 +66,7 @@ Facing tips: a sofa faces the TV, a bed faces away from its headboard wall, a co
 
 ## cameras
 
-Used by `blender-interior-render`. If there are none, it makes one per room.
+Used by `blender-interior-render`. If there are none, it makes one per room, in a corner clear of furniture.
 
 | Field | Meaning |
 |---|---|

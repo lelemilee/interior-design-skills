@@ -32,13 +32,20 @@ PROSE = {
     "name in capitals with underscores": r"(?<![A-Za-z0-9])_*[A-Z][A-Z0-9]*_[A-Z0-9_]*",
 }
 CASE_SENSITIVE = ("hook name", "name in capitals with underscores")
+# The one line plugin.json needs to point the directory at the plugin icon.
+ICON_LINE = r'^\s*"icon":\s*"\./\.claude-plugin/[\w-]+\.png",?\s*$'
 
 
-def scan_text(text, markdown):
-    """Return (line number, check name, matched text) for every hit in text."""
+def scan_text(text, markdown, manifest=False):
+    """Return (line number, check name, matched text) for every hit in text.
+
+    In the plugin manifest the icon line is allowed, and nothing else.
+    """
     found = []
     fenced = False
     for n, line in enumerate(text.splitlines(), 1):
+        if manifest and re.match(ICON_LINE, line):
+            continue
         if line.startswith("```"):
             fenced = not fenced
         checks = dict(CHECKS, **(PROSE if markdown and not fenced else {}))
@@ -60,7 +67,8 @@ def main():
             hits += 1
             print(path.relative_to(root), "binary file")
             continue
-        for n, name, text in scan_text(data.decode("utf-8"), path.suffix == ".md"):
+        manifest = path.name == "plugin.json" and path.parent.name == ".claude-plugin"
+        for n, name, text in scan_text(data.decode("utf-8"), path.suffix == ".md", manifest):
             hits += 1
             print(path.relative_to(root), n, name, repr(text))
     print("checked", len(files), "files:", hits, "matches")
