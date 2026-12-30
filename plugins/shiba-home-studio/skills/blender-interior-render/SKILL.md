@@ -31,7 +31,7 @@ No add-ons or texture files are needed. Every material is procedural.
 
 ## Render
 
-The render tool runs in Blender's Python. Load `render_room.py` with the run_path function of Python's runpy module and call its render function with keyword arguments. It always needs the plan JSON path, the style key and a folder for the pictures. Use absolute paths. It returns the paths of the pictures it wrote. There are three ways to reach Blender's Python:
+The render tool runs in Blender's Python. Load `render_room.py` with the run_path function of Python's runpy module and call its render function with keyword arguments. Always pass the plan JSON path, the style key and a folder for the pictures, as absolute paths, because the default folder depends on where Blender was started. It returns the paths of the pictures it wrote. There are three ways to reach Blender's Python:
 
 - **Blender with no window:** put the load and the call in a short Python file, and have Blender run that file in background mode.
 - **The bpy module:** do the load and the call in the Python that has bpy.

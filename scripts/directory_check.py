@@ -28,7 +28,7 @@ CHECKS = {
 }
 # Prose outside code blocks should read as plain sentences, not code.
 PROSE = {
-    "code-style assignment": r"\b\w+\s*=(?!=)",
+    "code-style assignment": r"[\w`'\")\]]\s*=(?!=)",
     "name in capitals with underscores": r"(?<![A-Za-z0-9])_*[A-Z][A-Z0-9]*_[A-Z0-9_]*",
 }
 CASE_SENSITIVE = ("hook name", "name in capitals with underscores")

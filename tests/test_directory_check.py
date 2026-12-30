@@ -12,7 +12,8 @@ def names(text, markdown=True):
 
 class ProseChecks(unittest.TestCase):
     def test_assignment_in_prose(self):
-        for line in ("Pass samples=24 first.", "Set size  = (600, 400).", "Use flat ="):
+        for line in ("Pass samples=24 first.", "Set size  = (600, 400).", "Use flat =",
+                     "Set `samples` = 24.", 'Use options["x"] = 1.'):
             self.assertIn("code-style assignment", names(line), line)
 
     def test_comparison_is_not_assignment(self):
