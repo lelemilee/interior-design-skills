@@ -1,6 +1,6 @@
 # `overlay_check.py`
 
-Save the code block below as `overlay_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 99 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
+Save the code block below as `overlay_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 108 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
 
 ```python
 """Check a plan JSON against the floor plan picture it came from.
@@ -27,15 +27,17 @@ def font(size):
         return ImageFont.load_default()
 
 
-def backed(d, xy, lines, pad):
-    """Write lines of (text, colour, font, anchor) on a pale card so they read on any picture."""
-    boxes = [d.textbbox(xy if k == 0 else (xy[0], xy[1] + pad), t, font=f, anchor=a)
-             for k, (t, c, f, a) in enumerate(lines)]
+def backed(card, d, items, pad):
+    """Write (position, text, colour, font, anchor) items on one pale card.
+
+    The card goes on its own layer under the walls, so the lines stay visible.
+    """
+    boxes = [d.textbbox(xy, t, font=f, anchor=a) for xy, t, c, f, a in items]
     x0, y0 = min(b[0] for b in boxes) - pad, min(b[1] for b in boxes) - pad
     x1, y1 = max(b[2] for b in boxes) + pad, max(b[3] for b in boxes) + pad
-    d.rounded_rectangle([x0, y0, x1, y1], radius=pad, fill=(255, 255, 255, 225))
-    for k, (t, c, f, a) in enumerate(lines):
-        d.text(xy if k == 0 else (xy[0], xy[1] + pad), t, fill=c, font=f, anchor=a)
+    card.rounded_rectangle([x0, y0, x1, y1], radius=pad, fill=(255, 255, 255, 225))
+    for xy, t, c, f, a in items:
+        d.text(xy, t, fill=c, font=f, anchor=a)
 
 
 def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
@@ -54,14 +56,15 @@ def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
         base = Image.new("RGBA", (int((max(xs) - min(xs)) * s + 2 * margin), int((max(ys) - min(ys)) * s + 2 * margin)), (250, 249, 246, 255))
         ox, oy = margin - min(xs) * s, margin - min(ys) * s
         alpha = 255
+    under = Image.new("RGBA", base.size, (0, 0, 0, 0))
     layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
+    card, d = ImageDraw.Draw(under), ImageDraw.Draw(layer)
     P = lambda x, y: (ox + x * s, oy + y * s)
     f_room, f_small = font(max(12, int(s * 0.2))), font(max(10, int(s * 0.14)))
 
     if not picture:
         for r in plan["rooms"]:
-            d.polygon([P(*p) for p in r["polygon"]], fill=FLOOR.get(r.get("floor"), FLOOR["cement"]) + (255,))
+            card.polygon([P(*p) for p in r["polygon"]], fill=FLOOR.get(r.get("floor"), FLOOR["cement"]) + (255,))
         for f in plan.get("furniture", []):
             if f.get("w") and f.get("d") and f["type"] not in ("pillows", "ceiling_fan", "pendant"):
                 w, dd = (f["d"], f["w"]) if f.get("facing") in ("E", "W") else (f["w"], f["d"])
@@ -89,17 +92,23 @@ def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
         cx = sum(p[0] for p in pts) / len(pts)
         cy = sum(p[1] for p in pts) / len(pts)
         area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
-        backed(d, P(cx, cy), [(r["name"], (30, 30, 30, 255), f_room, "md"),
-                              (format(area, ".1f") + " sq m", (90, 90, 90, 255), f_small, "ma")], max(4, int(s * 0.06)))
+        pad = max(4, int(s * 0.06))
+        x, y = P(cx, cy)
+        backed(card, d, [((x, y), r["name"], (30, 30, 30, 255), f_room, "md"),
+                         ((x, y + pad), format(area, ".1f") + " sq m", (90, 90, 90, 255), f_small, "ma")], pad)
 
     # On a picture the scale bar sits on its own card in the lower left corner,
     # inside the picture and clear of the plan's labels.
-    bar = (24, base.size[1] - 30) if picture else P(min(xs), max(ys) + 0.35)
-    if picture:
-        d.rounded_rectangle([bar[0] - 12, bar[1] - 16, bar[0] + s + 52, bar[1] + 16], radius=6, fill=(255, 255, 255, 225))
+    tall = d.textbbox((0, 0), "1 m", font=f_small, anchor="lm")
+    bar = (24, base.size[1] - 24 - tall[3]) if picture else P(min(xs), max(ys) + 0.35)
     d.line([bar, (bar[0] + s, bar[1])], fill=(30, 30, 30, 255), width=3)
-    d.text((bar[0] + s + 8, bar[1]), "1 m", fill=(30, 30, 30, 255), font=f_small, anchor="lm")
+    item = ((bar[0] + s + 8, bar[1]), "1 m", (30, 30, 30, 255), f_small, "lm")
+    if picture:
+        right = d.textbbox(item[0], item[1], font=f_small, anchor="lm")[2]
+        card.rounded_rectangle([bar[0] - 12, bar[1] - 12 - tall[3], right + 12, bar[1] + 12 + tall[3]],
+                               radius=6, fill=(255, 255, 255, 225))
+    d.text(item[0], item[1], fill=item[2], font=item[3], anchor=item[4])
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-    Image.alpha_composite(base, layer).convert("RGB").save(out_path)
+    Image.alpha_composite(Image.alpha_composite(base, under), layer).convert("RGB").save(out_path)
     return str(out_path)
 ```

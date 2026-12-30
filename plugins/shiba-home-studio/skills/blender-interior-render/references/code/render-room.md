@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1009 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1031 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -749,6 +749,11 @@ def sun_turn(ix, iy, offset=28.0):
     return math.atan2(ix, -iy) + math.radians(offset)
 
 
+def sun_window(windows):
+    """The biggest window, which the sun shines through, or None without windows."""
+    return max(windows, key=lambda w: w[3] * w[4], default=None)
+
+
 def build_lights(plan, st, windows, H, ev):
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
@@ -764,7 +769,7 @@ def build_lights(plan, st, windows, H, ev):
         sun.color = (1.0, 0.95, 0.88)
         so = bpy.data.objects.new("sun", sun)
         COLL.objects.link(so)
-        big = max(windows, key=lambda w: w[3] * w[4], default=None)
+        big = sun_window(windows)
         turn = sun_turn(big[1].x, big[1].y) if big else math.radians(28)
         so.rotation_euler = (math.radians(-48), 0, turn)
     for k, (c, inward, ang, ww, wh, zc, t) in enumerate(windows):
@@ -799,6 +804,18 @@ def file_word(text, index=0, taken=()):
 
 NOT_SOLID = {"rug", "pillows", "pendant", "ceiling_fan"}
 TALL = {"wardrobe", "floor_lamp", "plant"}
+CAMERA_GAP = 0.1  # metres kept between the camera and any piece
+VIEW_GAP = 0.3  # metres kept between the first steps of the view and a tall piece
+VIEW_STEPS = (0.0, 0.5, 1.0, 1.5)  # metres along the view that must be clear
+
+
+def inside_room(polygon, x, y):
+    """True when the point x, y is inside the room outline."""
+    hit = False
+    for (ax, ay), (bx, by) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+            hit = not hit
+    return hit
 
 
 def footprint(f):
@@ -825,14 +842,17 @@ def camera_spot(polygon, furniture):
     tall = [footprint(f) for f in furniture if f["type"] in TALL]
 
     def inside(px, py, boxes, gap):
-        return any(a - gap <= px <= c + gap and b - gap <= py <= e + gap for a, b, c, e in boxes)
+        return any(bx0 - gap <= px <= bx1 + gap and by0 - gap <= py <= by1 + gap
+                   for bx0, by0, bx1, by1 in boxes)
 
     def clear(fx, fy, lx, ly):
-        if inside(fx, fy, solid, 0.1):
+        if not (inside_room(polygon, fx, fy) and inside_room(polygon, lx, ly)):
+            return False
+        if inside(fx, fy, solid, CAMERA_GAP):
             return False
         n = math.hypot(lx - fx, ly - fy) or 1.0
-        return not any(inside(fx + (lx - fx) * s / n, fy + (ly - fy) * s / n, tall, 0.3)
-                       for s in (0.0, 0.5, 1.0, 1.5))
+        return not any(inside(fx + (lx - fx) * s / n, fy + (ly - fy) * s / n, tall, VIEW_GAP)
+                       for s in VIEW_STEPS)
 
     corners = [(x0 + 0.3, y1 - 0.3, x1 - 0.5, y0 + 0.5), (x1 - 0.3, y1 - 0.3, x0 + 0.5, y0 + 0.5),
                (x0 + 0.3, y0 + 0.3, x1 - 0.5, y1 - 0.5), (x1 - 0.3, y0 + 0.3, x0 + 0.5, y1 - 0.5)]
@@ -848,7 +868,7 @@ def camera_spot(polygon, furniture):
 def auto_cameras(plan):
     cams = []
     for r in plan["rooms"]:
-        here = [f for f in plan.get("furniture", []) if f.get("room") in (None, r["name"])]
+        here = [f for f in plan.get("furniture", []) if inside_room(r["polygon"], *f["at"])]
         (fx, fy), (lx, ly) = camera_spot(r["polygon"], here)
         cams.append({"name": file_word(r["name"], len(cams), [c["name"] for c in cams]),
                      "from": [fx, fy, 1.5], "look": [lx, ly, 0.9], "lens": 18})
@@ -857,9 +877,11 @@ def auto_cameras(plan):
 
 def pick_cameras(cams, camera):
     """The cameras asked for, by one name or a list, in the order given."""
-    if not camera:
+    if camera is None or camera == "":
         return cams
-    names = [camera] if isinstance(camera, str) else list(camera)
+    names = [camera] if isinstance(camera, str) else list(dict.fromkeys(camera))
+    if not names:
+        raise ValueError("The camera list is empty. Leave it out to render every camera.")
     by_name = {c["name"]: c for c in cams}
     missing = [n for n in names if n not in by_name]
     if missing:

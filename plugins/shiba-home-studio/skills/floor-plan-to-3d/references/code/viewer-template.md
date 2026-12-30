@@ -217,7 +217,7 @@ function resize() {
   renderer.setSize(w, h); labels.setSize(w, h);
   camera.aspect = w / (h + p);
   camera.setViewOffset(w, h + p, 0, p, w, h);
-  fit = Math.max(1, 1.3 / camera.aspect);
+  fit = p ? Math.max(1, 1.3 / camera.aspect) : 1;
 }
 addEventListener('resize', resize); resize();
 view3d();

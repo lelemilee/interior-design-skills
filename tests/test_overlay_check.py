@@ -38,9 +38,22 @@ class OverlayOnDarkPicture(unittest.TestCase):
         cx, cy = 40 + 2 * 80, 30 + 1.5 * 80
         self.assertGreater(light_share(self.img, (cx - 30, cy - 14, cx + 30, cy + 10)), 0.5)
 
+    def test_wall_line_stays_visible_under_a_card(self):
+        # The left wall at x 0 runs right past the room name's card in a narrow room.
+        space, tmp = self.space, self.tmp
+        plan = {"walls": [{"from": [0, 0], "to": [0, 3]}, {"from": [1.5, 0], "to": [1.5, 3]}],
+                "rooms": [{"name": "Common bathroom", "polygon": [[0, 0], [1.5, 0], [1.5, 3], [0, 3]]}]}
+        (tmp / "narrow.json").write_text(json.dumps(plan), encoding="utf-8")
+        Image.new("RGB", (300, 400), (10, 10, 10)).save(tmp / "narrow.png")
+        img = Image.open(space["draw"](tmp / "narrow.json", tmp / "narrow-out.png",
+                                       picture=tmp / "narrow.png", scale=100, origin=(70, 40))).convert("RGB")
+        r, g, b = img.getpixel((70, 40 + 150))
+        self.assertGreater(r, g + 40)
+
     def test_scale_bar_is_inside_the_picture(self):
         w, h = self.img.size
-        self.assertGreater(light_share(self.img, (10, h - 44, 130, h - 16)), 0.5)
+        # A spot on the scale card that no wall crosses.
+        self.assertGreater(light_share(self.img, (16, h - 20, 30, h - 14)), 0.9)
 
 
 if __name__ == "__main__":

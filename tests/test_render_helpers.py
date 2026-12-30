@@ -5,7 +5,8 @@ from pathlib import Path
 
 DOC = (Path(__file__).resolve().parent.parent / "plugins" / "shiba-home-studio" / "skills"
        / "blender-interior-render" / "references" / "code" / "render-room.md")
-WANTED = {"DEFAULT_SIZE", "NOT_SOLID", "TALL", "footprint", "camera_spot", "pick_cameras", "sun_turn"}
+WANTED = {"DEFAULT_SIZE", "NOT_SOLID", "TALL", "CAMERA_GAP", "VIEW_GAP", "VIEW_STEPS", "inside_room",
+          "footprint", "camera_spot", "pick_cameras", "sun_turn", "sun_window", "file_word", "auto_cameras"}
 
 
 def load(names=WANTED):
@@ -53,6 +54,19 @@ class CameraSpot(unittest.TestCase):
         rug = {"type": "rug", "at": [6.6, 3.0], "w": 2.0, "d": 2.0}
         self.assertEqual(self.h["camera_spot"](BEDROOM, [rug]), ([6.5, 3.1], [9.5, 0.5]))
 
+    def test_l_shaped_room_keeps_camera_inside(self):
+        room = [[0, 0], [5, 0], [5, 2], [3, 2], [3, 4], [0, 4]]
+        wardrobe = {"type": "wardrobe", "at": [0.35, 3.0], "w": 1.6, "d": 0.6, "facing": "E"}
+        (fx, fy), (lx, ly) = self.h["camera_spot"](room, [wardrobe])
+        self.assertTrue(self.h["inside_room"](room, fx, fy))
+        self.assertTrue(self.h["inside_room"](room, lx, ly))
+
+    def test_furniture_is_matched_by_position_not_label(self):
+        wardrobe = {"type": "wardrobe", "at": [6.58, 2.6], "w": 1.6, "d": 0.6, "facing": "E", "room": "Bedroom"}
+        plan = {"rooms": [{"name": "Main bedroom", "polygon": BEDROOM}], "furniture": [wardrobe]}
+        cam = self.h["auto_cameras"](plan)[0]
+        self.assertFalse(self.blocked((cam["from"][:2], cam["look"][:2]), wardrobe))
+
     def test_full_room_still_gives_a_spot(self):
         walls = [{"type": "wardrobe", "at": [x, y], "w": 1.0, "d": 1.0}
                  for x in (6.6, 7.6, 8.6, 9.6) for y in (0.4, 1.4, 2.4, 3.0)]
@@ -75,6 +89,13 @@ class PickCameras(unittest.TestCase):
         got = self.pick(self.cams, ["bedroom", "living"])
         self.assertEqual([c["name"] for c in got], ["bedroom", "living"])
 
+    def test_empty_list_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.pick(self.cams, [])
+
+    def test_repeated_name_renders_once(self):
+        self.assertEqual([c["name"] for c in self.pick(self.cams, ["living", "living"])], ["living"])
+
     def test_missing_name_lists_the_real_ones(self):
         with self.assertRaises(ValueError) as e:
             self.pick(self.cams, ["living", "garden"])
@@ -84,7 +105,8 @@ class PickCameras(unittest.TestCase):
 
 class SunTurn(unittest.TestCase):
     def setUp(self):
-        self.turn = load()["sun_turn"]
+        self.h = load()
+        self.turn = self.h["sun_turn"]
 
     def travel(self, turn, tilt=math.radians(-48)):
         """Where the sun's light heads after the same turns Blender applies."""
@@ -96,6 +118,11 @@ class SunTurn(unittest.TestCase):
             dx, dy, dz = self.travel(self.turn(ix, iy))
             self.assertGreater(dx * ix + dy * iy, 0.5, (ix, iy))
             self.assertLess(dz, 0)
+
+    def test_sun_uses_the_biggest_window(self):
+        small, big = ("a", "in", 0, 1.0, 1.2), ("b", "in", 0, 2.4, 1.5)
+        self.assertEqual(self.h["sun_window"]([small, big])[0], "b")
+        self.assertIsNone(self.h["sun_window"]([]))
 
     def test_north_window_keeps_the_old_angle(self):
         self.assertAlmostEqual(self.turn(0, -1), math.radians(28))
