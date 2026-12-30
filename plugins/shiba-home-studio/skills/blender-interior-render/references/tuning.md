@@ -4,8 +4,8 @@
 
 - Daylight comes from a sun lamp, a pale sky colour and one area light just inside each window of a `structural` wall. Strength is `WINDOW_W` watts per square metre of window, at the top of `render_room.py`.
 - Each room also gets a soft ceiling fill (`FILL_DAY`, `FILL_EVENING`), so rooms without windows are not black.
-- `--evening` turns off the sun and window lights, makes the sky dark blue and switches on warm lights in the floor lamp, pendant and fan. Shades glow.
-- Too bright or too dark: use `--exposure` first (for example `-0.5`). Change the constants only if every picture is off.
+- `evening=True` turns off the sun and window lights, makes the sky dark blue and switches on warm lights in the floor lamp, pendant and fan. Shades glow.
+- Too bright or too dark: use `exposure` first (for example -0.5). Change the constants only if every picture is off.
 - The view transform is AgX, which keeps bright windows from clipping to white.
 
 ## Cameras
@@ -27,7 +27,7 @@ Copy a block in `assets/styles.json` and change it:
 | Problem | Fix |
 |---|---|
 | Black patches on a flat surface | Two faces sit exactly on the same plane. Move one piece by a few millimetres |
-| Very noisy picture | Raise `--samples`, or add light: rooms lit only by a small window are noisy |
+| Very noisy picture | Raise `samples`, or add light: rooms lit only by a small window are noisy |
 | Furniture inside a wall | Its `at` plus half its depth runs past the wall. Remember `w` and `d` swap direction when `facing` is `E` or `W` |
-| `ModuleNotFoundError: bmesh` | Run inside Blender, or use the `bpy` package, which brings `bmesh` with it |
-| Render takes very long | Lower `--size` and `--samples` for drafts. Cycles uses the CPU unless a GPU is set up in Blender's preferences |
+| `ModuleNotFoundError: bmesh` | The code is not running in Blender's Python. Use Blender itself, or the `bpy` module, which includes `bmesh` |
+| Render takes very long | Lower `size` and `samples` for drafts. Cycles uses the CPU unless a GPU is set up in Blender's preferences |

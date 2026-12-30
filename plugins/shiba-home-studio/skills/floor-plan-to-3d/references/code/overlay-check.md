@@ -1,24 +1,19 @@
 # `overlay_check.py`
 
-Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 99 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
+Save the code block below as `overlay_check.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 81 lines long. It draws the plan on top of the source picture to check alignment, or draws a clean plan picture. It needs Pillow 10.1 or newer.
 
 ```python
 """Check a plan JSON against the floor plan picture it came from.
 
-Draws the plan's walls, openings and room names on top of the picture, so you
-can see at a glance whether walls line up. Without a picture it draws a clean
-top-down plan instead.
-
-Give the plan JSON path, then --out with a new PNG path. Add --image with the
-floor plan picture (PNG or JPEG), --scale and --origin to check alignment.
-Without --image it draws the plan alone at 80 px per metre.
-
---scale is pixels per metre in the picture. --origin is the pixel where plan
-point (0, 0) sits. Needs Pillow 10.1 or newer.
+Call draw() with the plan JSON path and a new PNG path. With picture (the
+floor plan as PNG or JPEG), scale (picture pixels per metre) and origin (the
+pixel x, y where plan point 0, 0 sits), it draws the plan's walls, openings
+and room names on top of the picture, so you can see whether walls line up.
+Without picture it draws a clean plan alone, at scale pixels per metre.
 """
-import argparse
 import json
 import math
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -28,27 +23,18 @@ FLOOR = {"cement": (214, 209, 200), "wood": (217, 185, 143), "tile": (222, 226, 
 def font(size):
     try:
         return ImageFont.load_default(size)
-    except TypeError:  # Pillow older than 10.1
-        pass
-    return ImageFont.load_default()
+    except TypeError:
+        return ImageFont.load_default()
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("plan")
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--image")
-    ap.add_argument("--scale", type=float, default=80.0, help="pixels per metre")
-    ap.add_argument("--origin", default=None, help="pixel x,y of plan point 0,0")
-    args = ap.parse_args()
-    with open(args.plan, encoding="utf-8") as fh:
-        plan = json.load(fh)
-    s = args.scale
+def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
+    plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
+    s = float(scale)
     xs = [p[0] for w in plan["walls"] for p in (w["from"], w["to"])]
     ys = [p[1] for w in plan["walls"] for p in (w["from"], w["to"])]
-    if args.image:
-        base = Image.open(args.image).convert("RGBA")
-        ox, oy = (float(v) for v in (args.origin or "0,0").split(","))
+    if picture:
+        base = Image.open(picture).convert("RGBA")
+        ox, oy = float(origin[0]), float(origin[1])
         alpha = 150
     else:
         margin = 60
@@ -60,7 +46,7 @@ def main():
     P = lambda x, y: (ox + x * s, oy + y * s)
     f_room, f_small = font(max(12, int(s * 0.2))), font(max(10, int(s * 0.14)))
 
-    if not args.image:
+    if not picture:
         for r in plan["rooms"]:
             d.polygon([P(*p) for p in r["polygon"]], fill=FLOOR.get(r.get("floor"), FLOOR["cement"]) + (255,))
         for f in plan.get("furniture", []):
@@ -76,7 +62,7 @@ def main():
         t = w.get("thickness", 0.15)
         cuts = sorted((o["at"], o["at"] + o["width"], o["kind"]) for o in w.get("openings", []))
         cur = -t / 2
-        col = (210, 40, 40, alpha) if args.image else (43, 42, 39, 255)
+        col = (210, 40, 40, alpha) if picture else (43, 42, 39, 255)
         for a, b, kind in cuts + [(L + t / 2, L + t / 2, None)]:
             if a > cur:
                 d.line([P(x0 + ux * cur, y0 + uy * cur), P(x0 + ux * a, y0 + uy * a)], fill=col, width=max(2, int(t * s)))
@@ -91,15 +77,11 @@ def main():
         cy = sum(p[1] for p in pts) / len(pts)
         area = abs(sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))) / 2
         d.text(P(cx, cy), r["name"], fill=(30, 30, 30, 255), font=f_room, anchor="md")
-        d.text(P(cx, cy + 0.08), f"{area:.1f} sq m", fill=(90, 90, 90, 255), font=f_small, anchor="ma")
+        d.text(P(cx, cy + 0.08), format(area, ".1f") + " sq m", fill=(90, 90, 90, 255), font=f_small, anchor="ma")
 
     bar = P(min(xs), max(ys) + 0.35)
     d.line([bar, (bar[0] + s, bar[1])], fill=(30, 30, 30, 255), width=3)
     d.text((bar[0] + s + 8, bar[1]), "1 m", fill=(30, 30, 30, 255), font=f_small, anchor="lm")
-    Image.alpha_composite(base, layer).convert("RGB").save(args.out)
-    print("wrote", args.out)
-
-
-if __name__ == "__main__":
-    main()
+    Image.alpha_composite(base, layer).convert("RGB").save(out_path)
+    return str(out_path)
 ```

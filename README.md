@@ -80,22 +80,35 @@ https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js
 https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/
 ```
 
-Then:
+Each tool is a Python function. From the folder that holds `home-tools`:
 
-```
+```python
+import runpy
+
+tools = "home-tools/"
+viewer = runpy.run_path(tools + "make_viewer.py")
+check = runpy.run_path(tools + "overlay_check.py")
+board = runpy.run_path(tools + "build_board.py")
+
 # 3D model in the browser
-python home-tools/make_viewer.py plan.json model.html
+viewer["build"]("plan.json", "model.html")
 
 # Plan drawing, or the plan drawn over your floor plan picture to check it lines up
-python home-tools/overlay_check.py plan.json --out plan.png
-python home-tools/overlay_check.py plan.json --image floorplan.png --scale 52 --origin 40,35 --out check.png
+check["draw"]("plan.json", "plan.png")
+check["draw"]("plan.json", "check.png", picture="floorplan.png", scale=52, origin=(40, 35))
 
-# Renders (Blender 4.2+), then a mood board
-blender -b -P home-tools/render_room.py -- --plan plan.json --style japandi --out renders
-python home-tools/build_board.py --renders renders --out board.html
+# Mood board, once the renders exist
+board["build"]("renders", "board.html", title="My flat")
 ```
 
-With the [bpy package](https://pypi.org/project/bpy/) you can run `render_room.py` with plain `python` instead of `blender -b -P`.
+Renders run in Blender's Python. Save this as `render.py` and run `blender -b -P render.py`, or run it with plain `python` if you have the [bpy package](https://pypi.org/project/bpy/):
+
+```python
+import os, runpy
+
+room = runpy.run_path(os.path.abspath("home-tools/render_room.py"))
+room["render"](plan=os.path.abspath("plan.json"), style="japandi", out=os.path.abspath("renders"))
+```
 
 ## Requirements
 
