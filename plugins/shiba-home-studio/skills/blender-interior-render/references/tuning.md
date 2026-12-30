@@ -12,7 +12,7 @@
 
 - Wide lenses (16 to 20 mm) show a whole room but stretch the edges. 24 to 28 mm looks more natural for a corner.
 - Keep the camera at 1.4 to 1.6 m and look slightly down (look point around 0.8 to 1.0 m).
-- The camera made for each room looks across from one corner and may miss the TV wall. For the living room, add a second camera that faces the TV console.
+- The camera made for each room looks across from one corner and may miss the TV wall. To get a view of the TV console too, add cameras to the plan. Once the plan lists any camera, the automatic ones are gone, so list one for every room you want.
 - If a wall or wardrobe fills half the picture, the camera is standing just behind it. Move it 0.3 m into the room.
 
 ## Adding or changing a style

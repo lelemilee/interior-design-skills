@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 924 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 934 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -766,10 +766,18 @@ def build_lights(plan, st, windows, H, ev):
                    (0, 0, 0), sx * 0.6, sy * 0.6, e, col)
 
 
-def file_word(text):
-    """Lower case letters and digits joined by dashes, safe in a file name."""
-    kept = "".join(c if c.isalnum() else " " for c in text.lower())
-    return "-".join(kept.split())
+def file_word(text, index=0, taken=()):
+    """Lower case letters and digits joined by dashes, safe in a file name.
+
+    An empty result becomes view and the camera number; a name already
+    taken gets a number on the end so no picture overwrites another.
+    """
+    kept = "".join(c if c.isalnum() else " " for c in str(text).lower())
+    word = "-".join(kept.split()) or "view" + str(index + 1)
+    base, n = word, 2
+    while word in taken:
+        word, n = base + "-" + str(n), n + 1
+    return word
 
 
 def auto_cameras(plan):
@@ -777,7 +785,7 @@ def auto_cameras(plan):
     for r in plan["rooms"]:
         xs = [x for x, _ in r["polygon"]]
         ys = [y for _, y in r["polygon"]]
-        cams.append({"name": r["name"].lower().replace(" ", "-"),
+        cams.append({"name": file_word(r["name"], len(cams), [c["name"] for c in cams]),
                      "from": [min(xs) + 0.3, max(ys) - 0.3, 1.5],
                      "look": [max(xs) - 0.5, min(ys) + 0.5, 0.9], "lens": 18})
     return cams
@@ -914,12 +922,14 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
             if not cams:
                 raise ValueError("No camera named " + repr(camera))
         jobs = [(c["name"], c) for c in cams]
-    for name, cam in jobs:
+    taken = []
+    for k, (name, cam) in enumerate(jobs):
+        taken.append(file_word(name, k, taken))
         if cam:
             set_camera(cam)
         if build_only:
             continue
-        stem = str(out_dir / (style + "-" + file_word(name) + ("-evening" if ev else "")))
+        stem = str(out_dir / (style + "-" + taken[-1] + ("-evening" if ev else "")))
         scene.render.filepath = stem
         scene.render.use_file_extension = True
         bpy.ops.render.render(write_still=True)

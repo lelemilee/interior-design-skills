@@ -1,6 +1,6 @@
 # Plan JSON format
 
-All lengths are in metres. The origin is the top left corner of the outer walls. x runs to the right, y runs down the page (like reading a drawing). See `../assets/sample-plan.json` for a full example.
+All lengths are in metres. The origin is where the centre lines of the top and left outer walls meet. x runs to the right, y runs down the page (like reading a drawing). See `../assets/sample-plan.json` for a full example.
 
 ```json
 {
@@ -51,7 +51,7 @@ Walls may overlap at corners; the tools extend each wall by half its thickness s
 |---|---|
 | `type` | one of the types below. Unknown types render as a plain box |
 | `at` | `[x, y]` centre of the item on the floor |
-| `w` | width across the front. Optional for `chair`, `plant` and `floor_lamp`, which have default sizes |
+| `w` | width across the front. Optional for `chair`, `plant` and `floor_lamp`, which have default sizes in renders. `pendant` and `ceiling_fan` ignore it |
 | `d` | depth, front to back. Optional for the same three types |
 | `facing` | which way the front faces: `N` (up the page), `S`, `E` or `W`. Default `S` |
 | `room` | room name, for your own reference |
