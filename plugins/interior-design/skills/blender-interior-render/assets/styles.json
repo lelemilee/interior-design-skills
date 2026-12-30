@@ -1,0 +1,72 @@
+{
+  "japandi": {
+    "label": "Japandi",
+    "tagline": "Pale oak, warm white and thin black metal. Calm and tidy.",
+    "palette": [["Warm white", "efe9de"], ["Oak", "c39d70"], ["Taupe", "9b8b74"], ["Black", "222222"], ["Rust", "b5613a"]],
+    "materials": "Oak laminate, wood slats, taupe fabric, thin black metal.",
+    "furniture": "Low block sofa, round oak table, paper lamp.",
+    "lighting": "Soft daylight and a warm paper lamp.",
+    "colors": {"wall": "efe9de", "feature": "e2d7c5", "wood": "c39d70", "fabric": "9b8b74", "metal": "222222", "accent1": "b5613a", "accent2": "f1ebdf", "rug": "c6b9a3", "floor": "b9b2a7", "pad": "f4efe5", "blade": "a87c4d"},
+    "shapes": {"sofa": "block", "lamp": "paper", "table": "wood", "rug": "plain", "slats": true}
+  },
+  "wabi": {
+    "label": "Wabi-sabi",
+    "tagline": "Earthy, textured and calm, like a clay teahouse.",
+    "palette": [["Clay", "c9b8a0"], ["Sand", "d9cbb6"], ["Stone", "8f8170"], ["Mushroom", "b3a48e"], ["Dark oak", "6e5139"]],
+    "materials": "Limewash or textured paint, dark oak, rough stone, linen look fabric.",
+    "furniture": "Low, rounded sofa, a table on a stone-like base, handmade bowls.",
+    "lighting": "Soft and low, so the wall texture shows.",
+    "colors": {"wall": "c9b8a0", "feature": "b7a183", "wood": "6e5139", "fabric": "b3a48e", "metal": "4a4038", "accent1": "7d6a55", "accent2": "d9cbb6", "rug": "a89a84", "floor": "a89c8b", "pad": "d8cab4", "blade": "5b432f"},
+    "shapes": {"sofa": "plump", "lamp": "paper", "table": "rock", "rug": "rough", "limewash": true}
+  },
+  "mid": {
+    "label": "Mid-century modern",
+    "tagline": "Warm walnut, tan leather and bold retro colour.",
+    "palette": [["Warm white", "f0e9da"], ["Walnut", "8a5230"], ["Tan", "bd7a2c"], ["Olive", "6b6e52"], ["Teal", "2f6466"], ["Burnt orange", "c9502e"]],
+    "materials": "Walnut, tan leather, a little brass, olive paint on one feature wall.",
+    "furniture": "Low sofa with a wood frame, round table on a pedestal, arched floor lamp.",
+    "lighting": "Warm and even, with the arched lamp over the sofa at night.",
+    "colors": {"wall": "f0e9da", "feature": "6b6e52", "wood": "8a5230", "fabric": "bd7a2c", "metal": "5a3a22", "accent1": "2f6466", "accent2": "c9502e", "rug": "d9c3a0", "floor": "b8ac9c", "pad": "c9952f", "blade": "7c4a2b"},
+    "shapes": {"sofa": "frame", "lamp": "arc", "table": "tulip", "rug": "geo", "feature_wall": true, "leather": true}
+  },
+  "scandi": {
+    "label": "Scandinavian",
+    "tagline": "White, pale birch and a touch of blue. The brightest one.",
+    "palette": [["White", "fbfaf7"], ["Birch", "e2c9a2"], ["Light grey", "c3c8c9"], ["Dusty blue", "7f9fb0"], ["Butter", "e9c46a"]],
+    "materials": "White paint, pale birch, light grey fabric.",
+    "furniture": "Slim sofa on wood legs, light round table, tripod lamp.",
+    "lighting": "As much daylight as possible, with soft white lamps.",
+    "colors": {"wall": "fbfaf7", "feature": "dfe7ea", "wood": "e2c9a2", "fabric": "c3c8c9", "metal": "f3f2ee", "accent1": "7f9fb0", "accent2": "e9c46a", "rug": "eceae4", "floor": "c8c4bc", "pad": "fbfaf6", "blade": "e2c9a2"},
+    "shapes": {"sofa": "legs", "lamp": "tripod", "table": "wood", "rug": "lines", "light_frames": true}
+  },
+  "dark": {
+    "label": "Dark and moody",
+    "tagline": "Charcoal walls, cognac leather and low, warm lamps.",
+    "palette": [["Charcoal", "4b4a47"], ["Near black", "2f3130"], ["Smoked oak", "4d3324"], ["Cognac", "8c5330"], ["Camel", "c8a879"]],
+    "materials": "Charcoal paint, smoked oak, cognac leather, black metal.",
+    "furniture": "Deep leather sofa, drum table, small mushroom lamp.",
+    "lighting": "Several low lamps and hidden strips. Looks best at night.",
+    "colors": {"wall": "4b4a47", "feature": "2f3130", "wood": "4d3324", "fabric": "8c5330", "metal": "141414", "accent1": "3b4440", "accent2": "c8a879", "rug": "5e574e", "floor": "84807a", "pad": "7b6a56", "blade": "2a2019", "ceiling": "8f8b84"},
+    "shapes": {"sofa": "block", "lamp": "mushroom", "table": "drum", "rug": "rough", "feature_wall": true, "leather": true, "evening": true}
+  },
+  "luxe": {
+    "label": "Modern luxe",
+    "tagline": "Hotel lobby feel, with fluted walls, marble look and champagne metal.",
+    "palette": [["Ivory", "ece5da"], ["Taupe", "d2c4b0"], ["Champagne", "a8977a"], ["Light oak", "a58a6c"], ["Marble white", "f0e9df"]],
+    "materials": "Fluted wall panels, marble-look stone, champagne metal, cream fabric.",
+    "furniture": "Rounded sofa, marble-look table on a metal drum, globe lamp.",
+    "lighting": "Layered, with hidden strips and round glass globes.",
+    "colors": {"wall": "ece5da", "feature": "d5c7b3", "wood": "a58a6c", "fabric": "d2c4b0", "metal": "a8977a", "accent1": "8a7258", "accent2": "f5f0e6", "rug": "d8cdbd", "floor": "c2b9ac", "pad": "efe7da", "blade": "c9b08a"},
+    "shapes": {"sofa": "plump", "lamp": "globe", "table": "marble", "rug": "plain", "flutes": true, "shiny_metal": true}
+  },
+  "colour": {
+    "label": "Soft colour",
+    "tagline": "Sage, clay pink and butter yellow. Playful but not loud.",
+    "palette": [["Cream", "f5ecdd"], ["Sage", "a9b89a"], ["Clay pink", "c98668"], ["Butter", "e3b75c"], ["Pale wood", "dcbc8c"]],
+    "materials": "Two-tone painted walls, pale wood, coloured fabric, cream metal.",
+    "furniture": "Chubby rounded sofa, drum table, checked rug, small mushroom lamp.",
+    "lighting": "Bright and soft by day, with one warm lamp at night.",
+    "colors": {"wall": "f5ecdd", "feature": "a9b89a", "wood": "dcbc8c", "fabric": "c98668", "metal": "f4ecdc", "accent1": "e3b75c", "accent2": "8fa98a", "rug": "ead9c4", "floor": "c4bcb0", "pad": "e8c9b5", "blade": "ecd9b5"},
+    "shapes": {"sofa": "plump", "lamp": "mushroom", "table": "drum", "rug": "check", "two_tone": true, "light_frames": true}
+  }
+}

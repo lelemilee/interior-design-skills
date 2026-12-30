@@ -1,0 +1,33 @@
+# Tuning and troubleshooting
+
+## Lighting
+
+- Daylight comes from a sun lamp, a pale sky colour and one area light just inside each window of a `structural` wall. Strength is `WINDOW_W` watts per square metre of window, at the top of `render_room.py`.
+- Each room also gets a soft ceiling fill (`FILL_DAY`, `FILL_EVENING`), so rooms without windows are not black.
+- `--evening` turns off the sun and window lights, makes the sky dark blue and switches on warm lights in the floor lamp, pendant and fan. Shades glow.
+- Too bright or too dark: use `--exposure` first (for example `-0.5`). Change the constants only if every picture is off.
+- The view transform is AgX, which keeps bright windows from clipping to white.
+
+## Cameras
+
+- Wide lenses (16 to 20 mm) show a whole room but stretch the edges. 24 to 28 mm looks more natural for a corner.
+- Keep the camera at 1.4 to 1.6 m and look slightly down (look point around 0.8 to 1.0 m).
+- If a wall or wardrobe fills half the picture, the camera is standing just behind it. Move it 0.3 m into the room.
+
+## Adding or changing a style
+
+Copy a block in `assets/styles.json` and change it:
+
+- `colors`: hex colours for `wall`, `feature` (feature wall), `wood`, `fabric` (sofa), `metal`, `accent1`, `accent2` (cushions, art, throws), `rug`, `floor` (cement floors), `pad` (lamp shades), `blade` (fan blades), optional `ceiling`.
+- `shapes`: `sofa` (`block`, `plump`, `frame`, `legs`), `table` (`wood`, `rock`, `tulip`, `drum`, `marble`), `lamp` (`paper`, `arc`, `tripod`, `mushroom`, `globe`), `rug` (`plain`, `rough`, `lines`, `geo`, `check`), and the flags `slats`, `flutes`, `feature_wall`, `two_tone`, `limewash`, `leather`, `shiny_metal`, `light_frames`.
+- `label`, `tagline`, `palette`, `materials`, `furniture`, `lighting`: words for the mood board.
+
+## Common problems
+
+| Problem | Fix |
+|---|---|
+| Black patches on a flat surface | Two faces sit exactly on the same plane. Move one piece by a few millimetres |
+| Very noisy picture | Raise `--samples`, or add light: rooms lit only by a small window are noisy |
+| Furniture inside a wall | Its `at` plus half its depth runs past the wall. Remember `w` and `d` swap direction when `facing` is `E` or `W` |
+| `ModuleNotFoundError: bmesh` | Run inside Blender, or install the `bpy` package, which brings `bmesh` with it |
+| Render takes very long | Lower `--size` and `--samples` for drafts. Cycles uses the CPU unless a GPU is set up in Blender's preferences |

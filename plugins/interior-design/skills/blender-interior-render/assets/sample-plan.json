@@ -1,0 +1,592 @@
+{
+  "name": "Sample two-bedroom apartment",
+  "note": "Made-up sample. All sizes are in metres. x runs right, y runs down the plan.",
+  "ceiling": 2.6,
+  "walls": [
+    {
+      "from": [
+        0,
+        0
+      ],
+      "to": [
+        10,
+        0
+      ],
+      "thickness": 0.2,
+      "structural": true,
+      "openings": [
+        {
+          "kind": "window",
+          "at": 0.8,
+          "width": 2.0,
+          "sill": 0.6,
+          "head": 2.3
+        },
+        {
+          "kind": "window",
+          "at": 3.4,
+          "width": 2.0,
+          "sill": 0.6,
+          "head": 2.3
+        },
+        {
+          "kind": "window",
+          "at": 7.1,
+          "width": 1.8,
+          "sill": 0.9,
+          "head": 2.3
+        }
+      ]
+    },
+    {
+      "from": [
+        10,
+        0
+      ],
+      "to": [
+        10,
+        7.6
+      ],
+      "thickness": 0.2,
+      "structural": true,
+      "openings": [
+        {
+          "kind": "window",
+          "at": 3.9,
+          "width": 0.6,
+          "sill": 1.5,
+          "head": 2.1
+        },
+        {
+          "kind": "window",
+          "at": 5.6,
+          "width": 1.4,
+          "sill": 0.9,
+          "head": 2.3
+        }
+      ]
+    },
+    {
+      "from": [
+        10,
+        7.6
+      ],
+      "to": [
+        0,
+        7.6
+      ],
+      "thickness": 0.2,
+      "structural": true,
+      "openings": [
+        {
+          "kind": "window",
+          "at": 6.4,
+          "width": 1.4,
+          "sill": 1.05,
+          "head": 2.1
+        }
+      ]
+    },
+    {
+      "from": [
+        0,
+        7.6
+      ],
+      "to": [
+        0,
+        0
+      ],
+      "thickness": 0.2,
+      "structural": true,
+      "openings": [
+        {
+          "kind": "door",
+          "at": 2.0,
+          "width": 1.0,
+          "head": 2.1
+        }
+      ]
+    },
+    {
+      "from": [
+        6.2,
+        0
+      ],
+      "to": [
+        6.2,
+        7.6
+      ],
+      "thickness": 0.1,
+      "openings": [
+        {
+          "kind": "opening",
+          "at": 3.5,
+          "width": 1.6,
+          "head": 2.1
+        }
+      ]
+    },
+    {
+      "from": [
+        6.2,
+        3.4
+      ],
+      "to": [
+        10,
+        3.4
+      ],
+      "thickness": 0.1,
+      "openings": [
+        {
+          "kind": "door",
+          "at": 0.35,
+          "width": 0.9,
+          "head": 2.1
+        }
+      ]
+    },
+    {
+      "from": [
+        6.2,
+        5.2
+      ],
+      "to": [
+        10,
+        5.2
+      ],
+      "thickness": 0.1,
+      "openings": [
+        {
+          "kind": "door",
+          "at": 0.35,
+          "width": 0.9,
+          "head": 2.1
+        }
+      ]
+    },
+    {
+      "from": [
+        7.6,
+        3.4
+      ],
+      "to": [
+        7.6,
+        5.2
+      ],
+      "thickness": 0.1,
+      "openings": [
+        {
+          "kind": "door",
+          "at": 0.5,
+          "width": 0.8,
+          "head": 2.1
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "name": "Living",
+      "polygon": [
+        [
+          0,
+          0
+        ],
+        [
+          6.2,
+          0
+        ],
+        [
+          6.2,
+          4.4
+        ],
+        [
+          0,
+          4.4
+        ]
+      ],
+      "floor": "cement"
+    },
+    {
+      "name": "Kitchen and dining",
+      "polygon": [
+        [
+          0,
+          4.4
+        ],
+        [
+          6.2,
+          4.4
+        ],
+        [
+          6.2,
+          7.6
+        ],
+        [
+          0,
+          7.6
+        ]
+      ],
+      "floor": "cement"
+    },
+    {
+      "name": "Main bedroom",
+      "polygon": [
+        [
+          6.2,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          3.4
+        ],
+        [
+          6.2,
+          3.4
+        ]
+      ],
+      "floor": "wood"
+    },
+    {
+      "name": "Hall",
+      "polygon": [
+        [
+          6.2,
+          3.4
+        ],
+        [
+          7.6,
+          3.4
+        ],
+        [
+          7.6,
+          5.2
+        ],
+        [
+          6.2,
+          5.2
+        ]
+      ],
+      "floor": "cement"
+    },
+    {
+      "name": "Bathroom",
+      "polygon": [
+        [
+          7.6,
+          3.4
+        ],
+        [
+          10,
+          3.4
+        ],
+        [
+          10,
+          5.2
+        ],
+        [
+          7.6,
+          5.2
+        ]
+      ],
+      "floor": "tile"
+    },
+    {
+      "name": "Study",
+      "polygon": [
+        [
+          6.2,
+          5.2
+        ],
+        [
+          10,
+          5.2
+        ],
+        [
+          10,
+          7.6
+        ],
+        [
+          6.2,
+          7.6
+        ]
+      ],
+      "floor": "wood"
+    }
+  ],
+  "furniture": [
+    {
+      "type": "tv_console",
+      "at": [
+        5.92,
+        2.0
+      ],
+      "w": 1.8,
+      "d": 0.4,
+      "facing": "W",
+      "room": "Living"
+    },
+    {
+      "type": "sofa",
+      "at": [
+        2.75,
+        2.0
+      ],
+      "w": 2.4,
+      "d": 0.95,
+      "facing": "E",
+      "room": "Living"
+    },
+    {
+      "type": "rug",
+      "at": [
+        4.0,
+        2.0
+      ],
+      "w": 2.4,
+      "d": 2.0,
+      "facing": "E",
+      "room": "Living"
+    },
+    {
+      "type": "coffee_table",
+      "at": [
+        4.05,
+        2.0
+      ],
+      "w": 0.9,
+      "d": 0.9,
+      "room": "Living"
+    },
+    {
+      "type": "side_table",
+      "at": [
+        2.75,
+        3.55
+      ],
+      "w": 0.45,
+      "d": 0.45,
+      "room": "Living"
+    },
+    {
+      "type": "floor_lamp",
+      "at": [
+        2.6,
+        0.6
+      ],
+      "room": "Living"
+    },
+    {
+      "type": "pillows",
+      "at": [
+        2.75,
+        2.0
+      ],
+      "w": 2.4,
+      "d": 0.95,
+      "facing": "E",
+      "room": "Living"
+    },
+    {
+      "type": "ceiling_fan",
+      "at": [
+        3.6,
+        2.0
+      ],
+      "room": "Living"
+    },
+    {
+      "type": "plant",
+      "at": [
+        5.7,
+        0.5
+      ],
+      "room": "Living"
+    },
+    {
+      "type": "counter",
+      "at": [
+        1.9,
+        7.2
+      ],
+      "w": 3.4,
+      "d": 0.6,
+      "facing": "N",
+      "room": "Kitchen and dining"
+    },
+    {
+      "type": "island",
+      "at": [
+        1.9,
+        5.85
+      ],
+      "w": 2.0,
+      "d": 0.9,
+      "facing": "N",
+      "room": "Kitchen and dining"
+    },
+    {
+      "type": "dining_table",
+      "at": [
+        4.6,
+        5.9
+      ],
+      "w": 1.6,
+      "d": 0.9,
+      "facing": "S",
+      "seats": 4,
+      "room": "Kitchen and dining"
+    },
+    {
+      "type": "pendant",
+      "at": [
+        4.6,
+        5.9
+      ],
+      "room": "Kitchen and dining"
+    },
+    {
+      "type": "plant",
+      "at": [
+        5.8,
+        7.15
+      ],
+      "room": "Kitchen and dining"
+    },
+    {
+      "type": "bed",
+      "at": [
+        8.85,
+        1.7
+      ],
+      "w": 1.6,
+      "d": 2.1,
+      "facing": "W",
+      "room": "Main bedroom"
+    },
+    {
+      "type": "wardrobe",
+      "at": [
+        6.58,
+        1.6
+      ],
+      "w": 2.4,
+      "d": 0.6,
+      "facing": "E",
+      "room": "Main bedroom"
+    },
+    {
+      "type": "side_table",
+      "at": [
+        9.65,
+        0.55
+      ],
+      "w": 0.45,
+      "d": 0.4,
+      "room": "Main bedroom"
+    },
+    {
+      "type": "side_table",
+      "at": [
+        9.65,
+        2.85
+      ],
+      "w": 0.45,
+      "d": 0.4,
+      "room": "Main bedroom"
+    },
+    {
+      "type": "vanity",
+      "at": [
+        8.8,
+        3.72
+      ],
+      "w": 1.0,
+      "d": 0.5,
+      "facing": "S",
+      "room": "Bathroom"
+    },
+    {
+      "type": "desk",
+      "at": [
+        8.8,
+        7.2
+      ],
+      "w": 1.4,
+      "d": 0.6,
+      "facing": "N",
+      "room": "Study",
+      "layer": "Work from home"
+    },
+    {
+      "type": "chair",
+      "at": [
+        8.8,
+        6.55
+      ],
+      "facing": "S",
+      "room": "Study",
+      "layer": "Work from home"
+    },
+    {
+      "type": "daybed",
+      "at": [
+        8.95,
+        5.75
+      ],
+      "w": 0.9,
+      "d": 1.9,
+      "facing": "W",
+      "room": "Study",
+      "layer": "Guest bed"
+    }
+  ],
+  "cameras": [
+    {
+      "name": "living",
+      "from": [
+        0.6,
+        4.2,
+        1.5
+      ],
+      "look": [
+        5.0,
+        1.2,
+        1.0
+      ],
+      "lens": 20
+    },
+    {
+      "name": "kitchen",
+      "from": [
+        5.9,
+        4.6,
+        1.6
+      ],
+      "look": [
+        1.0,
+        6.8,
+        0.9
+      ],
+      "lens": 20
+    },
+    {
+      "name": "bedroom",
+      "from": [
+        7.2,
+        3.2,
+        1.55
+      ],
+      "look": [
+        9.3,
+        0.9,
+        0.75
+      ],
+      "lens": 16
+    }
+  ]
+}

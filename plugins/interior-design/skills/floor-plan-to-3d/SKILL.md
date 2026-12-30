@@ -1,0 +1,41 @@
+---
+name: floor-plan-to-3d
+description: Turn a floor plan (a picture, PDF, sketch or a list of room sizes) into a measured plan JSON and an interactive 3D model that opens in a browser. Use when someone shares a floor plan or room measurements and wants a 3D model, a layout check, furniture placement, or wants to try layouts before a move or renovation. Pairs with blender-interior-render for realistic style renders.
+---
+
+# Floor plan to 3D
+
+Turn a floor plan into a plan JSON (walls, openings, rooms, furniture, cameras) and a 3D model the person can spin around in a browser. The plan JSON is also the input for the `blender-interior-render` skill.
+
+## Files
+
+- `references/plan-format.md`: the plan JSON format. Read it before writing a plan.
+- `assets/sample-plan.json`: a complete made-up two-bedroom example. Copy its shape.
+- `scripts/make_viewer.py`: plan JSON to a single HTML file with a three.js 3D model.
+- `scripts/overlay_check.py`: draws the plan on top of the source picture to check alignment, or draws a clean plan picture.
+- `assets/viewer-template.html`: the viewer page that `make_viewer.py` fills in.
+
+## Workflow
+
+1. **Read the plan.** Look for written sizes first (room labels like 3.6 x 4.2 m, or a total area). If there are none, find the scale from something with a standard size and say which one you used:
+   - Internal doors are usually 0.8 to 0.9 m wide, entrance doors 0.9 to 1.0 m.
+   - A single bed is about 0.9 x 1.9 m, a queen about 1.5 x 1.9 m.
+   - Kitchen counters are about 0.6 m deep.
+   Say plainly that sizes from a picture are estimates, and ask for one measured wall if the result will be used for buying furniture.
+2. **Write the plan JSON** following `references/plan-format.md`. Put the origin at the top left corner of the outer walls, x to the right, y down the page, in metres. Mark load-bearing or outer walls with `"structural": true`.
+3. **Check it against the picture.** Run
+   `python scripts/overlay_check.py plan.json --image floorplan.png --scale PX_PER_M --origin X,Y --out check.png`
+   and look at `check.png`. Walls are red, windows blue, doors orange. Fix the JSON until the lines sit on the walls in the picture. Show the person the overlay when you are not sure about a wall.
+4. **Place furniture** with real sizes (`w` across the front, `d` front to back) and a `facing` direction. Put alternative ideas on a `layer` (for example "Guest bed" vs "Work from home") so they can be switched on and off.
+5. **Make the 3D model:** `python scripts/make_viewer.py plan.json model.html`. The page has 3D and top views, a button per room, wall and label toggles, and a checkbox per layer. It loads three.js from a CDN, so it needs internet. Where the app can show HTML (an artifact or preview), show it there; otherwise hand over the file.
+6. **Iterate.** Move things in the JSON and rebuild. When the layout feels right, offer realistic renders with `blender-interior-render`.
+
+A clean drawing of the plan (no source picture) is handy for sharing:
+`python scripts/overlay_check.py plan.json --out plan.png`
+
+## Good habits
+
+- Keep sizes honest. Round to 5 cm and say what you guessed.
+- Ask before assuming what a room is for, and keep the person's own room names.
+- Real floor plans often show an address, unit number or the agent's details. Leave those out of the JSON and suggest cropping them before sharing pictures.
+- A plan JSON is a planning aid, not a construction drawing. Say so when someone is about to knock down a wall or order built-ins.

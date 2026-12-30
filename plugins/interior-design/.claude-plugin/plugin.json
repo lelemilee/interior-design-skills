@@ -1,0 +1,10 @@
+{
+  "name": "interior-design",
+  "description": "Floor plan to 3D model, and Blender interior renders in seven styles with a mood board.",
+  "version": "1.0.0",
+  "author": {
+    "name": "lelemilee"
+  },
+  "license": "MIT",
+  "keywords": ["interior design", "floor plan", "3d", "blender", "renovation"]
+}

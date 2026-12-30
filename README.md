@@ -1,0 +1,85 @@
+# Interior design skills for Claude
+
+Plan a home with Claude, from a floor plan to a 3D model to interior design renders in Blender.
+
+![Whole-home overview of the sample flat](docs/images/overview.jpg)
+
+Two skills, packaged as one Claude Code plugin:
+
+| Skill | What it does |
+|---|---|
+| `floor-plan-to-3d` | Reads a floor plan picture, sketch or room sizes, writes a measured plan JSON, checks it against the picture, and builds an interactive 3D model that opens in a browser |
+| `blender-interior-render` | Renders the plan in Blender in seven styles, by day or in the evening, plus material flat lays and a mood board page |
+
+All examples here use a made-up two-bedroom flat (`sample-plan.json`), not a real home.
+
+## What it looks like
+
+| Japandi | Mid-century modern |
+|---|---|
+| ![Japandi living room](docs/images/japandi.jpg) | ![Mid-century living room](docs/images/mid.jpg) |
+| **Dark and moody** | **Soft colour** |
+| ![Dark and moody living room](docs/images/dark.jpg) | ![Soft colour living room](docs/images/colour.jpg) |
+| **Evening light** | **Material flat lay** |
+| ![Mid-century living room in the evening](docs/images/mid-evening.jpg) | ![Wabi-sabi material flat lay](docs/images/wabi-flat.jpg) |
+
+The other presets are wabi-sabi, Scandinavian and modern luxe. Every material is procedural, so there is nothing to download.
+
+## Install
+
+### Claude Code
+
+```
+/plugin marketplace add lelemilee/interior-design-skills
+/plugin install interior-design@interior-design-skills
+```
+
+### Copy the skills by hand
+
+Copy the two folders in `plugins/interior-design/skills/` into `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
+
+### Claude apps
+
+Where your Claude app lets you add custom skills, zip one skill folder (for example `floor-plan-to-3d`) and upload it in the skills settings. Rendering needs Blender or the `bpy` package on the machine that runs the code, so the render skill works best in Claude Code or with a Blender MCP connection.
+
+## Use it
+
+Ask in your own words, for example:
+
+- "Here's my floor plan. Turn it into a 3D model I can spin around."
+- "Where can a 2.4 m sofa go in the living room?"
+- "Render the living room in Japandi and mid-century, then show me the evening version of the one I pick."
+- "Make a mood board comparing all seven styles."
+
+### Run the scripts yourself
+
+```
+# 3D model in the browser
+python plugins/interior-design/skills/floor-plan-to-3d/scripts/make_viewer.py plan.json model.html
+
+# Plan drawing, or the plan drawn over your floor plan picture to check it lines up
+python plugins/interior-design/skills/floor-plan-to-3d/scripts/overlay_check.py plan.json --out plan.png
+python plugins/interior-design/skills/floor-plan-to-3d/scripts/overlay_check.py plan.json --image floorplan.png --scale 52 --origin 40,35 --out check.png
+
+# Renders (Blender 4.2+), then a mood board
+blender -b -P plugins/interior-design/skills/blender-interior-render/scripts/render_room.py -- --plan plan.json --style japandi --out renders
+python plugins/interior-design/skills/blender-interior-render/scripts/build_board.py --renders renders --out board.html
+```
+
+With the `bpy` package (`pip install bpy`) you can run `render_room.py` with plain `python` instead of `blender -b -P`.
+
+## Requirements
+
+- Python 3.10 or newer. `overlay_check.py` needs Pillow.
+- For renders: Blender 4.2 or newer, or the `bpy` package. Tested with Blender 5.3.
+- The 3D model page loads three.js from a CDN, so it needs internet.
+
+## Good to know
+
+- Sizes read from a picture are estimates. Measure one wall before buying furniture.
+- Renders are mood pictures with simple furniture shapes. Test real paint and samples before you buy.
+- Real floor plans often show an address or unit number. Crop those out before sharing.
+
+## License
+
+MIT
