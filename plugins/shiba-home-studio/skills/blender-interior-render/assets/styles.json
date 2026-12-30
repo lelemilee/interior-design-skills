@@ -47,7 +47,7 @@
     "furniture": "Deep leather sofa, drum table, small mushroom lamp.",
     "lighting": "Several low lamps and hidden strips. Looks best at night.",
     "colors": {"wall": "4b4a47", "feature": "2f3130", "wood": "4d3324", "fabric": "8c5330", "metal": "141414", "accent1": "3b4440", "accent2": "c8a879", "rug": "5e574e", "floor": "84807a", "pad": "7b6a56", "blade": "2a2019", "ceiling": "8f8b84"},
-    "shapes": {"sofa": "block", "lamp": "mushroom", "table": "drum", "rug": "rough", "feature_wall": true, "leather": true, "evening": true}
+    "shapes": {"sofa": "block", "lamp": "mushroom", "table": "drum", "rug": "rough", "feature_wall": true, "leather": true}
   },
   "luxe": {
     "label": "Modern luxe",

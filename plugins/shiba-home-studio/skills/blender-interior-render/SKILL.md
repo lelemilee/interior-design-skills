@@ -45,22 +45,22 @@ The render function near the end of `render_room.py` lists every option by its e
 - **Out:** the folder for the pictures. It is made if missing.
 - **Style:** the style key, one of japandi, wabi, mid, scandi, dark, luxe or colour.
 - **Styles:** another styles file to use in place of the one beside the tool. Leave it out normally.
-- **Camera:** the name of one camera in the plan. Leave it out to render every camera.
+- **Camera:** the name of one camera, exactly as the plan writes it. When the plan has no cameras, each room gets one named like its picture file, such as living-dining. Leave it out to render every camera.
 - **Overview:** the whole plan from above with the ceiling off, like a doll's house.
 - **Evening:** a dusk sky, warm lamps, and the pendant and fan lights on.
 - **Flat:** a flat lay of material samples (paint, wood, fabric, floor, rug, metal and accent chips) instead of a room.
 - **Hide:** a list of furniture layer names to leave out.
-- **Size:** width and height in pixels, as two numbers. The default is 1200 by 800.
+- **Size:** width and height in pixels, as two numbers. The default is 1200 by 800. A flat lay keeps the width and makes the height seven tenths of it.
 - **Samples:** the default is 96. More samples means less noise and a slower render.
 - **Exposure:** darker or brighter in stops. A small negative number such as minus 0.3 darkens a bright style.
 - **Build only:** builds the scene without rendering.
 - **Save blend:** a Blender file path, to keep the scene and open it later.
 
-The pictures are PNG files in the pictures folder. Each is named with the style key, a dash and the camera name, such as japandi-living, with evening added at the end for evening ones. An overview or a flat lay uses the word overview or flat in place of the camera name.
+The pictures are PNG files in the pictures folder. Each is named with the style key, a dash and the camera name in lower case with anything other than letters and digits turned into dashes, such as japandi-living-dining for a room called Living / Dining, with evening added at the end for evening ones. A name with no letters or digits becomes view and its number, and a repeated name gets a dash and the next number (2, 3 and so on), counting only the cameras in that call. An overview or a flat lay uses the word overview or flat in place of the camera name.
 
 ## Workflow
 
-1. Get or make the plan JSON. Check there is a camera per room you care about; if not, add one (its from point in a corner at 1.5 m, its look point across the room).
+1. Get or make the plan JSON. Check there is a camera per room you care about; if not, add them, one for every room you want, because any camera in the plan replaces all the automatic ones (each with its from point in a corner at 1.5 m and its look point across the room).
 2. Do a quick draft first, at 600 by 400 pixels with 24 samples. Look at every picture before going further. Check that nothing is floating, blocking the camera or poking through a wall.
 3. Render the styles the person picked, then the final size (1200 by 800 at 96 samples takes a few minutes per picture on a laptop CPU).
 4. Offer an evening version of their favourite and the flat lay for the shortlist.

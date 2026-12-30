@@ -121,6 +121,7 @@ room["render"](plan=os.path.abspath("plan.json"), style="japandi", out=os.path.a
 - Sizes read from a picture are estimates. Measure one wall before buying furniture.
 - Renders are mood pictures with simple furniture shapes. Test real paint and samples before you buy.
 - Real floor plans often show an address or unit number. Crop those out before sharing.
+- Changing the plugin? Read [docs/directory-notes.md](docs/directory-notes.md) first. It lists what the Claude plugin directory accepts.
 
 ## License
 

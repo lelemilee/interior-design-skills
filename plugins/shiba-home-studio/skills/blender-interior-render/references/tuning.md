@@ -5,13 +5,14 @@
 - Daylight comes from a sun lamp, a pale sky colour and one area light just inside each window of a `structural` wall. Their strength is 30 watts per square metre of window, set by the window constant in the lighting constants near the top of `render_room.py`.
 - Each room also gets a soft ceiling fill, with a day and an evening constant beside the window one, so rooms without windows are not black.
 - An evening render turns off the sun and window lights, makes the sky dark blue and switches on warm lights in the floor lamp, pendant and fan. Shades glow.
-- Too bright or too dark: lower or raise the exposure first (for example by half a stop). Change the constants only if every picture is off.
+- Too bright or too dark: lower or raise the exposure first (for example by half a stop). Pale styles such as Scandinavian can look washed out by day; an exposure of minus 0.3 helps. Change the constants only if every picture is off.
 - The view transform is AgX, which keeps bright windows from clipping to white.
 
 ## Cameras
 
 - Wide lenses (16 to 20 mm) show a whole room but stretch the edges. 24 to 28 mm looks more natural for a corner.
 - Keep the camera at 1.4 to 1.6 m and look slightly down (look point around 0.8 to 1.0 m).
+- The camera made for each room looks across from one corner and may miss the TV wall. To get a view of the TV console too, add cameras to the plan. Once the plan lists any camera, the automatic ones are gone, so list one for every room you want.
 - If a wall or wardrobe fills half the picture, the camera is standing just behind it. Move it 0.3 m into the room.
 
 ## Adding or changing a style
@@ -26,6 +27,7 @@ Copy a block in `assets/styles.json` and change it:
 
 | Problem | Fix |
 |---|---|
+| Whole picture black by day | The camera is inside a piece of furniture, often a wardrobe in a corner. Move its from point clear of the furniture |
 | Black patches on a flat surface | Two faces sit exactly on the same plane. Move one piece by a few millimetres |
 | Very noisy picture | Raise `samples`, or add light: rooms lit only by a small window are noisy |
 | Furniture inside a wall | Its `at` plus half its depth runs past the wall. Remember `w` and `d` swap direction when `facing` is `E` or `W` |
