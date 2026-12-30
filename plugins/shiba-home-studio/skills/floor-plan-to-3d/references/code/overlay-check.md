@@ -12,7 +12,7 @@ top-down plan instead.
 Usage:
   python overlay_check.py plan.json --out CHECK_PICTURE --image FLOOR_PLAN_PICTURE --scale 52 --origin 40,35
   python overlay_check.py plan.json --out PLAN_PICTURE           (plain drawing, 80 px per metre)
-Picture paths end in .png or .jpg.
+Pictures can be PNG or JPEG files.
 
 --scale is pixels per metre in the picture. --origin is the pixel where plan
 point (0, 0) sits. Needs Pillow (pip install pillow).

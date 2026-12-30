@@ -1,6 +1,6 @@
 # `build_board.py`
 
-Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 85 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
+Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 86 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
 
 ```python
 """Build a one-page mood board (HTML) comparing the rendered styles.
@@ -21,6 +21,7 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PICTURE_TYPE = "png"  # render_room.py writes PNG pictures
 CSS = """
 :root{--ink:#2b2a27;--muted:#77736b;--line:#e4e0d8;--bg:#f6f4ef}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
@@ -61,7 +62,7 @@ def main():
     e = html.escape
     nav, rows, cards = [], [], []
     for key, st in styles.items():
-        pics = sorted(p for p in glob.glob(os.path.join(a.renders, f"{key}-*.png")))
+        pics = sorted(p for p in glob.glob(os.path.join(a.renders, f"{key}-*.{PICTURE_TYPE}")))
         if not pics:
             continue
         pics.sort(key=lambda p: ("flat" in p, "evening" in p, p))
