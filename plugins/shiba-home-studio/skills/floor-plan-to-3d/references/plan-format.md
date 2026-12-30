@@ -52,7 +52,7 @@ Walls may overlap at corners; the tools extend each wall by half its thickness s
 | `type` | one of the types below. Unknown types render as a plain box |
 | `at` | `[x, y]` centre of the item on the floor |
 | `w` | width across the front. Optional for `chair`, `plant` and `floor_lamp`, which have default sizes in renders. `pendant` and `ceiling_fan` ignore it |
-| `d` | depth, front to back. Optional for the same three types |
+| `d` | depth, front to back. Optional for the same three types, and ignored by `pendant` and `ceiling_fan` |
 | `facing` | which way the front faces: `N` (up the page), `S`, `E` or `W`. Default `S` |
 | `room` | room name, for your own reference |
 | `layer` | optional group name, so alternatives can be switched on and off |
