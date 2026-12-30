@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent / "plugins" / "shiba-home-studio"
 CHECKS = {
     "web address": r"https?:|www\.|\b[\w-]+\.(?:com|net|org|io|dev|app|top|ai|me|sh|co|cdn)\b",
     "install or download": r"\b(?:install\w*|uninstall\w*|download\w*|setup\w*|set up|package\w*|requirements\.txt|pyproject)\b",
-    "package manager": r"\b(?:pip3?|pipx|npm|npx|yarn|pnpm|conda|mamba|brew|apt(?:-get)?|winget|choco|scoop|cargo|gem|uv|poetry|package manager)\b",
+    "package manager": r"\b(?:pip3?|pipx|npm|npx|yarn|pnpm|conda|mamba|brew|apt(?:-get)?|winget|choco|scoop|cargo|gem|poetry|package manager)\b|uv",
     "shell command": r"\b(?:bash|zsh|powershell|cmd\.exe|sudo|chmod|curl|wget|subprocess|os\.system|popen|shell|terminal|command line)\b|#!|&&|\bexec\(|\beval\(",
     "variable or placeholder": r"\$|%[^%\n]*%|\{\{|\$\{|user_config|\benviron\b|getenv|process\.env",
     "character code": r"\\|&#?\w+;|%[0-9A-Fa-f]{2}|\bchr\(|\bord\(",
@@ -26,9 +26,26 @@ CHECKS = {
     "picture or font file": r"\.(?:png|jpe?g|gif|svg|webp|ico|bmp|ttf|otf|woff2?)\b|\bicon\b",
     "unusual link": r"\[[^\]]*\]\([^)]*\s[^)]*\)|<https?:|\bhref=['\"]https?",
 }
-# Blender API names that only look like a match: a mesh map attribute (.uv) and a
-# vertex position (.co), plus CSS like calc(100% - 24px).
-ALLOW = re.compile(r"\.uv\b|\.co\.[xyz]\b|\b\d+% - \d+px")
+# Prose outside code blocks should read as plain sentences, not code.
+PROSE = {
+    "code-style assignment": r"[\w`'\")\]]\s*=(?!=)",
+    "name in capitals with underscores": r"(?<![A-Za-z0-9])_*[A-Z][A-Z0-9]*_[A-Z0-9_]*",
+}
+CASE_SENSITIVE = ("hook name", "name in capitals with underscores")
+
+
+def scan_text(text, markdown):
+    """Return (line number, check name, matched text) for every hit in text."""
+    found = []
+    fenced = False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.startswith("```"):
+            fenced = not fenced
+        checks = dict(CHECKS, **(PROSE if markdown and not fenced else {}))
+        for name, pattern in checks.items():
+            for m in re.finditer(pattern, line, 0 if name in CASE_SENSITIVE else re.I):
+                found.append((n, name, m.group(0)))
+    return found
 
 
 def main():
@@ -43,12 +60,9 @@ def main():
             hits += 1
             print(path.relative_to(root), "binary file")
             continue
-        for n, line in enumerate(data.decode("utf-8").splitlines(), 1):
-            text = ALLOW.sub("", line)
-            for name, pattern in CHECKS.items():
-                for m in re.finditer(pattern, text, re.I if name not in ("hook name",) else 0):
-                    hits += 1
-                    print(path.relative_to(root), n, name, repr(m.group(0)))
+        for n, name, text in scan_text(data.decode("utf-8"), path.suffix == ".md"):
+            hits += 1
+            print(path.relative_to(root), n, name, repr(text))
     print("checked", len(files), "files:", hits, "matches")
     sys.exit(1 if hits else 0)
 
