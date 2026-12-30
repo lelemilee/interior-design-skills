@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1042 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1047 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -870,8 +870,13 @@ def camera_spot(polygon, furniture):
 
 
 def touches(polygon, piece):
-    """True when the piece's centre or any corner of its footprint is in the room."""
+    """True when the piece's centre or any corner of its footprint is in the room.
+
+    The corners are pulled in a little, so a piece flush with a wall stays out
+    of the room on the other side.
+    """
     bx0, by0, bx1, by1 = footprint(piece)
+    bx0, by0, bx1, by1 = bx0 + 0.05, by0 + 0.05, bx1 - 0.05, by1 - 0.05
     points = [piece["at"], (bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)]
     return any(inside_room(polygon, x, y) for x, y in points)
 

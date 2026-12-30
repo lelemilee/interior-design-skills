@@ -79,6 +79,11 @@ class CameraSpot(unittest.TestCase):
             self.assertTrue(self.h["touches"](room, wardrobe), room)
         self.assertFalse(self.h["touches"]([[0, 5], [4, 5], [4, 8], [0, 8]], wardrobe))
 
+    def test_piece_flush_with_a_wall_stays_in_its_room(self):
+        wardrobe = {"type": "wardrobe", "at": [3.7, 1.5], "w": 0.6, "d": 2.0}
+        self.assertTrue(self.h["touches"]([[0, 0], [4, 0], [4, 3], [0, 3]], wardrobe))
+        self.assertFalse(self.h["touches"]([[4, 0], [8, 0], [8, 3], [4, 3]], wardrobe))
+
     def test_full_room_still_gives_a_spot(self):
         walls = [{"type": "wardrobe", "at": [x, y], "w": 1.0, "d": 1.0}
                  for x in (6.6, 7.6, 8.6, 9.6) for y in (0.4, 1.4, 2.4, 3.0)]
