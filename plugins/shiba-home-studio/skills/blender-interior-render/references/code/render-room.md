@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1031 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1042 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -856,19 +856,30 @@ def camera_spot(polygon, furniture):
 
     corners = [(x0 + 0.3, y1 - 0.3, x1 - 0.5, y0 + 0.5), (x1 - 0.3, y1 - 0.3, x0 + 0.5, y0 + 0.5),
                (x0 + 0.3, y0 + 0.3, x1 - 0.5, y1 - 0.5), (x1 - 0.3, y0 + 0.3, x0 + 0.5, y1 - 0.5)]
-    for k in (0.0, 0.25, 0.5):
-        for fx, fy, lx, ly in corners:
-            fx, fy = fx + ((x0 + x1) / 2 - fx) * k, fy + ((y0 + y1) / 2 - fy) * k
-            if clear(fx, fy, lx, ly):
-                return [fx, fy], [lx, ly]
-    fx, fy, lx, ly = corners[0]
-    return [fx, fy], [lx, ly]
+    spots = [(fx + ((x0 + x1) / 2 - fx) * k, fy + ((y0 + y1) / 2 - fy) * k, lx, ly)
+             for k in (0.0, 0.25, 0.5) for fx, fy, lx, ly in corners]
+    for fx, fy, lx, ly in spots:
+        if clear(fx, fy, lx, ly):
+            return [fx, fy], [lx, ly]
+    # Nothing is clear: stand anywhere inside the room, looking across it.
+    for fx, fy, lx, ly in spots:
+        if inside_room(polygon, fx, fy) and inside_room(polygon, lx, ly):
+            return [fx, fy], [lx, ly]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    return [mx, my], [corners[0][2], corners[0][3]]
+
+
+def touches(polygon, piece):
+    """True when the piece's centre or any corner of its footprint is in the room."""
+    bx0, by0, bx1, by1 = footprint(piece)
+    points = [piece["at"], (bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)]
+    return any(inside_room(polygon, x, y) for x, y in points)
 
 
 def auto_cameras(plan):
     cams = []
     for r in plan["rooms"]:
-        here = [f for f in plan.get("furniture", []) if inside_room(r["polygon"], *f["at"])]
+        here = [f for f in plan.get("furniture", []) if touches(r["polygon"], f)]
         (fx, fy), (lx, ly) = camera_spot(r["polygon"], here)
         cams.append({"name": file_word(r["name"], len(cams), [c["name"] for c in cams]),
                      "from": [fx, fy, 1.5], "look": [lx, ly, 0.9], "lens": 18})

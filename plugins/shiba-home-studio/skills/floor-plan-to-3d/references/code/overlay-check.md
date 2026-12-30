@@ -52,7 +52,7 @@ def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
         ox, oy = float(origin[0]), float(origin[1])
         alpha = 150
     else:
-        margin = 60
+        margin = max(60, int(s * 0.7))  # room for the scale bar below the plan
         base = Image.new("RGBA", (int((max(xs) - min(xs)) * s + 2 * margin), int((max(ys) - min(ys)) * s + 2 * margin)), (250, 249, 246, 255))
         ox, oy = margin - min(xs) * s, margin - min(ys) * s
         alpha = 255
@@ -99,15 +99,15 @@ def draw(plan_path, out_path, picture=None, scale=80.0, origin=(0, 0)):
 
     # On a picture the scale bar sits on its own card in the lower left corner,
     # inside the picture and clear of the plan's labels.
-    tall = d.textbbox((0, 0), "1 m", font=f_small, anchor="lm")
-    bar = (24, base.size[1] - 24 - tall[3]) if picture else P(min(xs), max(ys) + 0.35)
+    half = d.textbbox((0, 0), "1 m", font=f_small, anchor="lm")[3]  # half the text height
+    bar = (24, base.size[1] - 24 - half) if picture else P(min(xs), max(ys) + 0.35)
     d.line([bar, (bar[0] + s, bar[1])], fill=(30, 30, 30, 255), width=3)
-    item = ((bar[0] + s + 8, bar[1]), "1 m", (30, 30, 30, 255), f_small, "lm")
+    at = (bar[0] + s + 8, bar[1])
     if picture:
-        right = d.textbbox(item[0], item[1], font=f_small, anchor="lm")[2]
-        card.rounded_rectangle([bar[0] - 12, bar[1] - 12 - tall[3], right + 12, bar[1] + 12 + tall[3]],
+        right = d.textbbox(at, "1 m", font=f_small, anchor="lm")[2]
+        card.rounded_rectangle([bar[0] - 12, bar[1] - 12 - half, right + 12, bar[1] + 12 + half],
                                radius=6, fill=(255, 255, 255, 225))
-    d.text(item[0], item[1], fill=item[2], font=item[3], anchor=item[4])
+    d.text(at, "1 m", fill=(30, 30, 30, 255), font=f_small, anchor="lm")
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     Image.alpha_composite(Image.alpha_composite(base, under), layer).convert("RGB").save(out_path)
     return str(out_path)

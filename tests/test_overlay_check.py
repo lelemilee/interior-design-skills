@@ -54,7 +54,16 @@ class OverlayOnDarkPicture(unittest.TestCase):
         w, h = self.img.size
         # A spot on the scale card that no wall crosses.
         self.assertGreater(light_share(self.img, (16, h - 20, 30, h - 14)), 0.9)
+        # The card ends with the "1 m" text, inside the picture.
+        row = [p > 180 for p in self.img.convert("L").crop((0, h - 20, w, h - 19)).getdata()]
+        self.assertLess(max(i for i, light in enumerate(row) if light), w - 1)
 
+    def test_clean_plan_keeps_scale_bar_at_high_scale(self):
+        img = Image.open(self.space["draw"](self.tmp / "plan.json", self.tmp / "clean.png", scale=300)).convert("L")
+        # Down a column through the bar: the top wall, the bottom wall, then the bar.
+        dark = [img.getpixel((img.size[0] // 4, y)) < 80 for y in range(img.size[1])]
+        runs = sum(1 for y in range(1, len(dark)) if dark[y] and not dark[y - 1])
+        self.assertEqual(runs, 3)
 
 if __name__ == "__main__":
     unittest.main()

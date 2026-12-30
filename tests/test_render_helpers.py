@@ -6,7 +6,7 @@ from pathlib import Path
 DOC = (Path(__file__).resolve().parent.parent / "plugins" / "shiba-home-studio" / "skills"
        / "blender-interior-render" / "references" / "code" / "render-room.md")
 WANTED = {"DEFAULT_SIZE", "NOT_SOLID", "TALL", "CAMERA_GAP", "VIEW_GAP", "VIEW_STEPS", "inside_room",
-          "footprint", "camera_spot", "pick_cameras", "sun_turn", "sun_window", "file_word", "auto_cameras"}
+          "footprint", "camera_spot", "pick_cameras", "sun_turn", "sun_window", "file_word", "auto_cameras", "touches"}
 
 
 def load(names=WANTED):
@@ -66,6 +66,18 @@ class CameraSpot(unittest.TestCase):
         plan = {"rooms": [{"name": "Main bedroom", "polygon": BEDROOM}], "furniture": [wardrobe]}
         cam = self.h["auto_cameras"](plan)[0]
         self.assertFalse(self.blocked((cam["from"][:2], cam["look"][:2]), wardrobe))
+
+    def test_full_l_shaped_room_falls_back_inside(self):
+        room = [[0, 0], [5, 0], [5, 4], [2, 4], [2, 2], [0, 2]]
+        full = [{"type": "wardrobe", "at": [x + 0.5, y + 0.5], "w": 1.0, "d": 1.0} for x in range(5) for y in range(4)]
+        (fx, fy), _ = self.h["camera_spot"](room, full)
+        self.assertTrue(self.h["inside_room"](room, fx, fy))
+
+    def test_piece_across_a_shared_wall_counts_for_both_rooms(self):
+        wardrobe = {"type": "wardrobe", "at": [4.0, 0.5], "w": 1.0, "d": 0.6}
+        for room in ([[0, 0], [4, 0], [4, 3], [0, 3]], [[4, 0], [8, 0], [8, 3], [4, 3]]):
+            self.assertTrue(self.h["touches"](room, wardrobe), room)
+        self.assertFalse(self.h["touches"]([[0, 5], [4, 5], [4, 8], [0, 8]], wardrobe))
 
     def test_full_room_still_gives_a_spot(self):
         walls = [{"type": "wardrobe", "at": [x, y], "w": 1.0, "d": 1.0}
