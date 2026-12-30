@@ -1,5 +1,7 @@
 # Interior design skills for Claude
 
+<img src="plugins/shiba-home-studio/.claude-plugin/icon.png" alt="Shiba Home Studio icon: a shiba in a navy beret with a pencil" width="96" align="right">
+
 Plan a home with Claude, from a floor plan to a 3D model to interior design renders in Blender.
 
 ![Whole-home overview of the sample flat](docs/images/overview.jpg)
@@ -67,9 +69,18 @@ Ask in your own words, for example:
 - "Render the living room in Japandi and mid-century, then show me the evening version of the one I pick."
 - "Make a mood board comparing all seven styles."
 
+The first time, Claude saves the tool code from the skill into a working folder and checks it, then runs the tools for you. You only need Python with Pillow, plus Blender or `bpy` for renders.
+
 ### Run the tools yourself
 
-The tools ship as Markdown, so the plugin holds no scripts. Each file in a skill's `references/code/` folder has one code block. Save each block under the file name in its title, all in one folder (for example `home-tools`), and copy `blender-interior-render/assets/styles.json` there too. Then:
+The tools ship as Markdown, so the plugin holds no scripts. Each file in a skill's `references/code/` folder has one code block. Save each block under the file name in its title, all in one folder (for example `home-tools`), and copy `blender-interior-render/assets/styles.json` there too. In `viewer-template.html`, replace `THREE_MODULE_URL` with the three.js 0.170.0 module file and `THREE_ADDONS_URL` with its `examples/jsm/` folder on a CDN, for example:
+
+```
+https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js
+https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/
+```
+
+Then:
 
 ```
 # 3D model in the browser
@@ -88,7 +99,7 @@ With the [bpy package](https://pypi.org/project/bpy/) you can run `render_room.p
 
 ## Requirements
 
-- Python 3.10 or newer. `overlay_check.py` needs Pillow.
+- Python 3.10 or newer. `overlay_check.py` needs Pillow 10.1 or newer.
 - For renders: Blender 4.2 or newer, or the `bpy` package. Tested with Blender 5.3.
 - The 3D model page loads three.js from a CDN, so it needs internet.
 
