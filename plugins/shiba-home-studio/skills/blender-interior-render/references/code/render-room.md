@@ -907,9 +907,9 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     args = parse(argv)
-    with open(args.plan) as fh:
+    with open(args.plan, encoding="utf-8") as fh:
         plan = json.load(fh)
-    with open(args.styles) as fh:
+    with open(args.styles, encoding="utf-8") as fh:
         styles = json.load(fh)
     if args.style not in styles:
         raise SystemExit(f"Unknown style {args.style!r}. Pick one of: {', '.join(styles)}")

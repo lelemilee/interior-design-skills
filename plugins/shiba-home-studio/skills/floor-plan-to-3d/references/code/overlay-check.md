@@ -41,7 +41,7 @@ def main():
     ap.add_argument("--scale", type=float, default=80.0, help="pixels per metre")
     ap.add_argument("--origin", default=None, help="pixel x,y of plan point 0,0")
     args = ap.parse_args()
-    with open(args.plan) as fh:
+    with open(args.plan, encoding="utf-8") as fh:
         plan = json.load(fh)
     s = args.scale
     xs = [p[0] for w in plan["walls"] for p in (w["from"], w["to"])]

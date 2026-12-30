@@ -35,7 +35,7 @@ No add-ons, textures or downloads are needed. Every material is procedural.
 
 - **Blender, no window:** start Blender in background mode with `render_room.py` as its Python script, and put the options after Blender's own options, separated by a double dash.
 - **bpy package:** run `render_room.py` with the Python that has bpy, followed by the options.
-- **Blender MCP:** in Blender, load the file with Python's `runpy.run_path` (run name `render_room`, absolute path) and call its `main` function with the options as a list of strings. Add `--build-only` the first time.
+- **Blender MCP:** in Blender, load the file with Python's `runpy.run_path` (run name `render_room`) and call its `main` function with the options as a list of strings. Use absolute paths for the script, `--plan` and `--out`. Add `--build-only` the first time.
 
 `--build-only` builds the scene without rendering, so the person can look around in the viewport. Drop it to render. Each run clears the scene first, so warn the person before running it in a Blender file they care about.
 
@@ -54,7 +54,7 @@ Options:
 | `--exposure -0.3` | darker or brighter, in stops |
 | `--save-blend file.blend` | keep the scene to open in Blender later |
 
-Output files are PNG pictures in the `--out` folder, named `<style>-<camera>` (plus `-evening`), `<style>-overview` and `<style>-flat`.
+Output files are PNG pictures in the `--out` folder, named with the style key, a dash and the camera name (for example `japandi-living`, plus `-evening` for evening ones), or the style key with `-overview` or `-flat`.
 
 ## Workflow
 

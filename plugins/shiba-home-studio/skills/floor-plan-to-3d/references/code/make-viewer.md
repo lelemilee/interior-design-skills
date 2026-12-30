@@ -40,18 +40,18 @@ def main():
         raise SystemExit(__doc__)
     src = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.splitext(src)[0] + "-3d.html"
-    with open(src) as fh:
+    with open(src, encoding="utf-8") as fh:
         plan = json.load(fh)
     problems = check(plan)
     if problems:
         for p in problems:
             print("problem:", p, file=sys.stderr)
         raise SystemExit("Plan has problems, listed above.")
-    with open(TEMPLATE) as fh:
+    with open(TEMPLATE, encoding="utf-8") as fh:
         page = fh.read()
     data = html.escape(json.dumps(plan), quote=True)
     page = page.replace("__PLAN_ATTR__", data).replace("__TITLE__", html.escape(plan.get("name", "Floor plan")))
-    with open(out, "w") as fh:
+    with open(out, "w", encoding="utf-8") as fh:
         fh.write(page)
     print("wrote", out)
 
