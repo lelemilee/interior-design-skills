@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 918 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 924 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -766,6 +766,12 @@ def build_lights(plan, st, windows, H, ev):
                    (0, 0, 0), sx * 0.6, sy * 0.6, e, col)
 
 
+def file_word(text):
+    """Lower case letters and digits joined by dashes, safe in a file name."""
+    kept = "".join(c if c.isalnum() else " " for c in text.lower())
+    return "-".join(kept.split())
+
+
 def auto_cameras(plan):
     cams = []
     for r in plan["rooms"]:
@@ -913,7 +919,7 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
             set_camera(cam)
         if build_only:
             continue
-        stem = str(out_dir / (style + "-" + name + ("-evening" if ev else "")))
+        stem = str(out_dir / (style + "-" + file_word(name) + ("-evening" if ev else "")))
         scene.render.filepath = stem
         scene.render.use_file_extension = True
         bpy.ops.render.render(write_still=True)

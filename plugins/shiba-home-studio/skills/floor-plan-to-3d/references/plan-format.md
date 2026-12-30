@@ -30,7 +30,7 @@ Opening fields:
 | Field | Meaning |
 |---|---|
 | `kind` | `window`, `door` or `opening` |
-| `at` | distance from the wall's `from` end to the start of the opening |
+| `at` | distance from the wall's `from` end to the start of the opening, whichever way the wall runs. On a wall drawn from x 6 to x 2, an opening at 1 starts at x 5 |
 | `width` | opening width |
 | `sill` | windows only: height of the bottom edge (default 0.9) |
 | `head` | height of the top edge (default 2.1) |
@@ -51,8 +51,8 @@ Walls may overlap at corners; the tools extend each wall by half its thickness s
 |---|---|
 | `type` | one of the types below. Unknown types render as a plain box |
 | `at` | `[x, y]` centre of the item on the floor |
-| `w` | width across the front |
-| `d` | depth, front to back |
+| `w` | width across the front. Optional for `chair`, `plant` and `floor_lamp`, which have default sizes |
+| `d` | depth, front to back. Optional for the same three types |
 | `facing` | which way the front faces: `N` (up the page), `S`, `E` or `W`. Default `S` |
 | `room` | room name, for your own reference |
 | `layer` | optional group name, so alternatives can be switched on and off |

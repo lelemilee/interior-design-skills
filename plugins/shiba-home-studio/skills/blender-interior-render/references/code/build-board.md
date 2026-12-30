@@ -1,6 +1,6 @@
 # `build_board.py`
 
-Save the code block below as `build_board.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 78 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
+Save the code block below as `build_board.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 79 lines long. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
 
 ```python
 """Build a one-page mood board (HTML) comparing the rendered styles.
@@ -61,7 +61,7 @@ def build(renders, out, styles=None, title="Style board", embed=False):
     nav, rows, cards = [], [], []
     for key, st in styles.items():
         pics = [p for p in renders.iterdir() if p.name.startswith(key + "-") and p.suffix == "." + PICTURE_TYPE]
-        pics.sort(key=lambda p: ("flat" in p.name, "evening" in p.name, p.name))
+        pics.sort(key=lambda p: ("flat" in p.stem, "evening" in p.stem, p.stem))
         if not pics:
             continue
         label = st["label"]
@@ -79,6 +79,7 @@ def build(renders, out, styles=None, title="Style board", embed=False):
             + tag("title", e(title)) + tag("style", CSS))
     table = tag("table", tag("tr", tag("th", "Style") + tag("th", "Feel") + tag("th", "Lighting")) + "".join(rows))
     body = tag("main", tag("h1", e(title)) + tag("p", LEAD, **{"class": "lead"}) + tag("nav", "".join(nav)) + table + "".join(cards))
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("<!doctype html>" + tag("html", tag("head", head) + tag("body", body), lang="en"), encoding="utf-8")
     return str(out)
 ```

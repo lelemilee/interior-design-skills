@@ -50,7 +50,7 @@ The render function near the end of `render_room.py` lists every option by its e
 - **Evening:** a dusk sky, warm lamps, and the pendant and fan lights on.
 - **Flat:** a flat lay of material samples (paint, wood, fabric, floor, rug, metal and accent chips) instead of a room.
 - **Hide:** a list of furniture layer names to leave out.
-- **Size:** width and height in pixels, as two numbers. The default is 1200 by 800.
+- **Size:** width and height in pixels, as two numbers. The default is 1200 by 800. A flat lay keeps the width and makes the height seven tenths of it.
 - **Samples:** the default is 96. More samples means less noise and a slower render.
 - **Exposure:** darker or brighter in stops. A small negative number such as minus 0.3 darkens a bright style.
 - **Build only:** builds the scene without rendering.
