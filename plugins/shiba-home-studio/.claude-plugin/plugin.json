@@ -1,8 +1,8 @@
 {
   "name": "shiba-home-studio",
-  "displayName": "Shiba Floor Plan to 3D",
+  "displayName": "Shiba Home Studio",
   "description": "Floor plan to 3D model, and Blender interior renders in seven styles with a mood board.",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "author": {
     "name": "lelemilee"
   },

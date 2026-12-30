@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "Skills for planning a home with Claude: floor plan to 3D model, then interior style renders in Blender.",
-    "version": "1.0.5"
+    "version": "1.0.6"
   },
   "plugins": [
     {
       "name": "shiba-home-studio",
       "source": "./plugins/shiba-home-studio",
       "description": "Floor plan to 3D model, and Blender interior renders in seven styles with a mood board.",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "category": "design",
       "keywords": [
         "interior design",
