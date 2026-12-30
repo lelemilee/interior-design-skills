@@ -9,16 +9,24 @@ Build a room scene in Blender from a plan JSON and render it in a chosen style. 
 
 ## Files
 
-- `scripts/render_room.py`: builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles.
+- `references/code/render-room.md`: code for `render_room.py`, which builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles.
+- `references/code/build-board.md`: code for `build_board.py`, which makes a mood board HTML page from the renders.
 - `assets/styles.json`: the seven style presets: colours, furniture shapes, materials and a short description of each.
-- `scripts/build_board.py`: makes a mood board HTML page from the renders.
 - `references/tuning.md`: lighting, cameras, adding a style, and fixing common problems.
+
+## Set up the tools
+
+Do this once per working folder. Make a tools folder in it (for example `home-tools`). For each file in `references/code/`, save its one code block under the file name in its title, exactly as written, and copy `assets/styles.json` into the same folder. Check that each saved file has the line count given above its code block, then run:
+```
+python -m py_compile home-tools/*.py
+```
+No output means the Python files are complete.
 
 ## What you need
 
 One of these:
 - **Blender 4.2 or newer** installed (`blender` on the path), or
-- the **bpy** Python package (`pip install bpy`, needs the matching Python version), or
+- the **bpy** Python package from PyPI (see https://pypi.org/project/bpy/ for the Python version it needs), or
 - a **Blender MCP** connection that can run Python inside a running Blender (for example the open source blender-mcp add-on). The person can then see and edit the scene.
 
 No add-ons, textures or downloads are needed. Every material is procedural.
@@ -27,16 +35,16 @@ No add-ons, textures or downloads are needed. Every material is procedural.
 
 Headless with Blender:
 ```
-blender -b -P scripts/render_room.py -- --plan plan.json --style japandi --out renders
+blender -b -P home-tools/render_room.py -- --plan plan.json --style japandi --out renders
 ```
 With the bpy package:
 ```
-python scripts/render_room.py --plan plan.json --style japandi --out renders
+python home-tools/render_room.py --plan plan.json --style japandi --out renders
 ```
 Through a Blender MCP connection, run this code in Blender (use absolute paths):
 ```python
 import runpy
-ns = runpy.run_path("/abs/path/scripts/render_room.py", run_name="render_room")
+ns = runpy.run_path("/abs/path/home-tools/render_room.py", run_name="render_room")
 ns["main"](["--plan", "/abs/path/plan.json", "--style", "wabi", "--build-only"])
 ```
 `--build-only` builds the scene without rendering, so the person can look around in the viewport. Drop it to render. Each run clears the scene first, so warn the person before running it in a Blender file they care about.
@@ -64,7 +72,7 @@ Output files are `<out>/<style>-<camera>.png` (plus `-evening`), `<style>-overvi
 2. Do a quick draft first: `--size 600x400 --samples 24`. Look at every picture before going further. Check that nothing is floating, blocking the camera or poking through a wall.
 3. Render the styles the person picked, then the final size (1200x800 at 96 samples takes a few minutes per picture on a laptop CPU).
 4. Offer an evening version of their favourite and the flat lay for the shortlist.
-5. Make the board: `python scripts/build_board.py --renders renders --out board.html --title "Style ideas"`. Add `--embed` for a single file that can be sent around.
+5. Make the board: `python home-tools/build_board.py --renders renders --out board.html --title "Style ideas"`. Add `--embed` for a single file that can be sent around.
 
 ## Be honest about what it is
 

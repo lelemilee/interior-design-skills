@@ -11,9 +11,17 @@ Turn a floor plan into a plan JSON (walls, openings, rooms, furniture, cameras) 
 
 - `references/plan-format.md`: the plan JSON format. Read it before writing a plan.
 - `assets/sample-plan.json`: a complete made-up two-bedroom example. Copy its shape.
-- `scripts/make_viewer.py`: plan JSON to a single HTML file with a three.js 3D model.
-- `scripts/overlay_check.py`: draws the plan on top of the source picture to check alignment, or draws a clean plan picture.
-- `assets/viewer-template.html`: the viewer page that `make_viewer.py` fills in.
+- `references/code/make-viewer.md`: code for `make_viewer.py`, plan JSON to a single HTML file with a three.js 3D model.
+- `references/code/viewer-template.md`: the viewer page `viewer-template.html` that `make_viewer.py` fills in.
+- `references/code/overlay-check.md`: code for `overlay_check.py`, which draws the plan on top of the source picture to check alignment, or draws a clean plan picture. Needs Pillow.
+
+## Set up the tools
+
+Do this once per working folder. Make a tools folder in it (for example `home-tools`). For each file in `references/code/`, save its one code block under the file name in its title, exactly as written. Check that each saved file has the line count given above its code block, then run:
+```
+python -m py_compile home-tools/*.py
+```
+No output means the Python files are complete.
 
 ## Workflow
 
@@ -24,14 +32,18 @@ Turn a floor plan into a plan JSON (walls, openings, rooms, furniture, cameras) 
    Say plainly that sizes from a picture are estimates, and ask for one measured wall if the result will be used for buying furniture.
 2. **Write the plan JSON** following `references/plan-format.md`. Put the origin at the top left corner of the outer walls, x to the right, y down the page, in metres. Mark load-bearing or outer walls with `"structural": true`.
 3. **Check it against the picture.** Run
-   `python scripts/overlay_check.py plan.json --image floorplan.png --scale PX_PER_M --origin X,Y --out check.png`
+   ```
+   python home-tools/overlay_check.py plan.json --image floorplan.png --scale PX_PER_M --origin X,Y --out check.png
+   ```
    and look at `check.png`. Walls are red, windows blue, doors orange. Fix the JSON until the lines sit on the walls in the picture. Show the person the overlay when you are not sure about a wall.
 4. **Place furniture** with real sizes (`w` across the front, `d` front to back) and a `facing` direction. Put alternative ideas on a `layer` (for example "Guest bed" vs "Work from home") so they can be switched on and off.
-5. **Make the 3D model:** `python scripts/make_viewer.py plan.json model.html`. The page has 3D and top views, a button per room, wall and label toggles, and a checkbox per layer. It loads three.js from a CDN, so it needs internet. Where the app can show HTML (an artifact or preview), show it there; otherwise hand over the file.
+5. **Make the 3D model:** `python home-tools/make_viewer.py plan.json model.html`. The page has 3D and top views, a button per room, wall and label toggles, and a checkbox per layer. It loads three.js from a CDN, so it needs internet. Where the app can show HTML (an artifact or preview), show it there; otherwise hand over the file.
 6. **Iterate.** Move things in the JSON and rebuild. When the layout feels right, offer realistic renders with `blender-interior-render`.
 
 A clean drawing of the plan (no source picture) is handy for sharing:
-`python scripts/overlay_check.py plan.json --out plan.png`
+```
+python home-tools/overlay_check.py plan.json --out plan.png
+```
 
 ## Good habits
 

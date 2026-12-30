@@ -1,3 +1,8 @@
+# `viewer-template.html`
+
+Save the code block below as `viewer-template.html` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 213 lines long. It is the viewer page that `make_viewer.py` fills in. `__PLAN_JSON__` and `__TITLE__` are replaced with the plan.
+
+```html
 <!doctype html>
 <html lang="en">
 <head>
@@ -211,3 +216,4 @@ window.__ready = true;
 </script>
 </body>
 </html>
+```

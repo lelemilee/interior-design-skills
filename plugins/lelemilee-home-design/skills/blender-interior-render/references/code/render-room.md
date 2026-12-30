@@ -1,3 +1,8 @@
+# `render_room.py`
+
+Save the code block below as `render_room.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly: it is 958 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+
+```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
 
 Runs three ways:
@@ -22,7 +27,7 @@ import bmesh  # import after bpy
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_STYLES = os.path.join(HERE, "..", "assets", "styles.json")
+DEFAULT_STYLES = os.path.join(HERE, "styles.json")
 FACING = {"S": 0.0, "E": math.pi / 2, "N": math.pi, "W": -math.pi / 2}
 WARM = (1.0, 0.72, 0.45)
 WINDOW_W = 30.0      # watts per m2 of window, daytime
@@ -956,3 +961,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+```
