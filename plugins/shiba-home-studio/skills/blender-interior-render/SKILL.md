@@ -56,7 +56,7 @@ The render function near the end of `render_room.py` lists every option by its e
 - **Build only:** builds the scene without rendering.
 - **Save blend:** a Blender file path, to keep the scene and open it later.
 
-The pictures are PNG files in the pictures folder. Each is named with the style key, a dash and the camera name in lower case with anything other than letters and digits turned into dashes, such as japandi-living-dining for a room called Living / Dining. A name with no letters or digits becomes view and its number, and a repeated name gets a 2 at the end, with evening added at the end for evening ones. An overview or a flat lay uses the word overview or flat in place of the camera name.
+The pictures are PNG files in the pictures folder. Each is named with the style key, a dash and the camera name in lower case with anything other than letters and digits turned into dashes, such as japandi-living-dining for a room called Living / Dining, with evening added at the end for evening ones. A name with no letters or digits becomes view and its number, and a repeated name gets a dash and the next number (2, 3 and so on), counting only the cameras in that call. An overview or a flat lay uses the word overview or flat in place of the camera name.
 
 ## Workflow
 

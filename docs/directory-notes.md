@@ -6,8 +6,7 @@ What got Shiba Home Studio through the Claude plugin directory, for whoever chan
 
 - Every file in `plugins/shiba-home-studio`, code blocks included, against a word list it does not publish.
 - A refusal names some of the files and a rough reason, not the words. Fixing only the named file is often not enough.
-- The local `claude plugin validate` check passed versions the directory refused, so it says nothing about this rule.
-- Updates to a live plugin may get a further check ("Text changed in a plugin with commands"). The live version stays up if an update is refused.
+- Other publishers' public commit history (Dec 2026) reports that the local plugin validate check passed versions the directory refused, and that updates to a live plugin can be refused again. Treat both as reports, not the directory's own word.
 
 ## What worked
 
