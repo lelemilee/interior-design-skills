@@ -4,9 +4,11 @@
 
 Plan a home with Claude, from a floor plan to a 3D model to interior design renders in Blender.
 
+Shiba Home Studio is in the Claude plugin directory: [Add it in Claude](https://claude.ai/customize/plugins/id/e5b77fb6-998f-4b03-882d-c7b2873c96c0%40anthropic-plugin-directory?via=directory).
+
 ![Whole-home overview of the sample flat](docs/images/overview.jpg)
 
-Two skills, packaged as one Claude Code plugin called Shiba Home Studio:
+Two skills, packaged as one Claude plugin called Shiba Home Studio:
 
 | Skill | What it does |
 |---|---|
@@ -45,7 +47,11 @@ The other presets are wabi-sabi, Scandinavian and modern luxe. Every material is
 
 ## Install
 
-### Claude Code
+### From the Claude directory
+
+Open [Shiba Home Studio in the Claude directory](https://claude.ai/customize/plugins/id/e5b77fb6-998f-4b03-882d-c7b2873c96c0%40anthropic-plugin-directory?via=directory) and add it. It's listed for Claude Code, Cowork and the Claude apps.
+
+### Claude Code from this repo
 
 ```
 /plugin marketplace add lelemilee/interior-design-skills
@@ -56,7 +62,7 @@ The other presets are wabi-sabi, Scandinavian and modern luxe. Every material is
 
 Copy the two folders in `plugins/shiba-home-studio/skills/` into `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
 
-### Claude apps
+### Upload one skill to a Claude app
 
 Where your Claude app lets you add custom skills, zip one skill folder (for example `floor-plan-to-3d`) and upload it in the skills settings. Rendering needs Blender or the `bpy` package on the machine that runs the code, so the render skill works best in Claude Code or with a Blender MCP connection.
 
