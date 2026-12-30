@@ -1,3 +1,8 @@
+# `build_board.py`
+
+Save the code block below as `build_board.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly. It makes a mood board HTML page from the renders. It reads `styles.json` from the same folder.
+
+```python
 """Build a one-page mood board (HTML) comparing the rendered styles.
 
 Usage: python build_board.py --renders renders --out board.html [--styles styles.json] [--title "My flat"]
@@ -46,7 +51,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--renders", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--styles", default=os.path.join(HERE, "..", "assets", "styles.json"))
+    ap.add_argument("--styles", default=os.path.join(HERE, "styles.json"))
     ap.add_argument("--title", default="Style board")
     ap.add_argument("--embed", action="store_true")
     a = ap.parse_args()
@@ -83,3 +88,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+```

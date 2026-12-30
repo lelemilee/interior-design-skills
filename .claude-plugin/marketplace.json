@@ -9,12 +9,18 @@
   },
   "plugins": [
     {
-      "name": "interior-design",
-      "source": "./plugins/interior-design",
+      "name": "lelemilee-home-design",
+      "source": "./plugins/lelemilee-home-design",
       "description": "Floor plan to 3D model, and Blender interior renders in seven styles with a mood board.",
       "version": "1.0.0",
       "category": "design",
-      "keywords": ["interior design", "floor plan", "3d", "blender", "renovation"]
+      "keywords": [
+        "interior design",
+        "floor plan",
+        "3d",
+        "blender",
+        "renovation"
+      ]
     }
   ]
 }

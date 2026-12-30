@@ -47,12 +47,12 @@ The other presets are wabi-sabi, Scandinavian and modern luxe. Every material is
 
 ```
 /plugin marketplace add lelemilee/interior-design-skills
-/plugin install interior-design@interior-design-skills
+/plugin install lelemilee-home-design@interior-design-skills
 ```
 
 ### Copy the skills by hand
 
-Copy the two folders in `plugins/interior-design/skills/` into `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
+Copy the two folders in `plugins/lelemilee-home-design/skills/` into `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
 
 ### Claude apps
 
@@ -67,22 +67,24 @@ Ask in your own words, for example:
 - "Render the living room in Japandi and mid-century, then show me the evening version of the one I pick."
 - "Make a mood board comparing all seven styles."
 
-### Run the scripts yourself
+### Run the tools yourself
+
+The tools ship as Markdown, so the plugin holds no scripts. Each file in a skill's `references/code/` folder has one code block. Save each block under the file name in its title, all in one folder (for example `home-tools`), and copy `blender-interior-render/assets/styles.json` there too. Then:
 
 ```
 # 3D model in the browser
-python plugins/interior-design/skills/floor-plan-to-3d/scripts/make_viewer.py plan.json model.html
+python home-tools/make_viewer.py plan.json model.html
 
 # Plan drawing, or the plan drawn over your floor plan picture to check it lines up
-python plugins/interior-design/skills/floor-plan-to-3d/scripts/overlay_check.py plan.json --out plan.png
-python plugins/interior-design/skills/floor-plan-to-3d/scripts/overlay_check.py plan.json --image floorplan.png --scale 52 --origin 40,35 --out check.png
+python home-tools/overlay_check.py plan.json --out plan.png
+python home-tools/overlay_check.py plan.json --image floorplan.png --scale 52 --origin 40,35 --out check.png
 
 # Renders (Blender 4.2+), then a mood board
-blender -b -P plugins/interior-design/skills/blender-interior-render/scripts/render_room.py -- --plan plan.json --style japandi --out renders
-python plugins/interior-design/skills/blender-interior-render/scripts/build_board.py --renders renders --out board.html
+blender -b -P home-tools/render_room.py -- --plan plan.json --style japandi --out renders
+python home-tools/build_board.py --renders renders --out board.html
 ```
 
-With the `bpy` package (`pip install bpy`) you can run `render_room.py` with plain `python` instead of `blender -b -P`.
+With the [bpy package](https://pypi.org/project/bpy/) you can run `render_room.py` with plain `python` instead of `blender -b -P`.
 
 ## Requirements
 

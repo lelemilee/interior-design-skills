@@ -1,3 +1,8 @@
+# `make_viewer.py`
+
+Save the code block below as `make_viewer.py` in your tools folder (see Set up the tools in SKILL.md). Copy it exactly. It turns a plan JSON into one HTML file with a three.js 3D model. It needs `viewer-template.html` in the same folder.
+
+```python
 """Turn a plan JSON into a single HTML file with an interactive 3D model.
 
 Usage: python make_viewer.py plan.json [out.html]
@@ -9,7 +14,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE = os.path.join(HERE, "..", "assets", "viewer-template.html")
+TEMPLATE = os.path.join(HERE, "viewer-template.html")
 REQUIRED = ("walls", "rooms")
 
 
@@ -51,3 +56,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+```
