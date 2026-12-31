@@ -1,4 +1,7 @@
 import ast
+import contextlib
+import datetime
+import io
 import math
 import unittest
 from pathlib import Path
@@ -7,7 +10,8 @@ DOC = (Path(__file__).resolve().parent.parent / "plugins" / "shiba-home-studio" 
        / "blender-interior-render" / "references" / "code" / "render-room.md")
 WANTED = {"DEFAULT_SIZE", "NOT_SOLID", "TALL", "CAMERA_GAP", "VIEW_GAP", "VIEW_STEPS", "inside_room",
           "footprint", "camera_spot", "pick_cameras", "sun_turn", "sun_window", "file_word", "auto_cameras", "touches",
-          "gaps", "hob_place", "behind", "wall_near", "bare_wall", "room_side", "door_leaf", "wall_gap", "covered"}
+          "gaps", "hob_place", "behind", "wall_near", "bare_wall", "room_side", "door_leaf", "wall_gap", "covered",
+          "BRIGHT", "COMPASS", "read_site", "sun_position", "expose"}
 
 
 def load(names=WANTED):
@@ -19,7 +23,7 @@ def load(names=WANTED):
             keep.append(n)
         elif isinstance(n, ast.Assign) and any(getattr(t, "id", None) in names for t in n.targets):
             keep.append(n)
-    space = {"math": math}
+    space = {"math": math, "datetime": datetime}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(DOC), "exec"), space)
     return space
 
@@ -261,6 +265,96 @@ class Walls(unittest.TestCase):
     def test_open_walls_fall_back_to_the_rooms(self):
         _, total = self.area([[0, 0], [4, 0], [4, 3]], [[[0, 0], [4, 0], [4, 3], [0, 3]]])
         self.assertAlmostEqual(total, 12, delta=2)
+
+
+NAIROBI = {"top_faces": "N", "latitude": -1.29, "longitude": 36.82, "utc_hours": 3, "date": "2026-06-21", "time": "09:30"}
+
+
+class Site(unittest.TestCase):
+    def setUp(self):
+        self.h = load()
+
+    def read(self, **changes):
+        site = {k: v for k, v in {**NAIROBI, **changes}.items() if v is not None}
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            return self.h["read_site"]({"site": site}), said.getvalue()
+
+    def sun(self, **changes):
+        return self.h["sun_position"](self.read(**changes)[0])
+
+    def test_plan_without_a_site_is_quiet(self):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.assertIsNone(self.h["read_site"]({}))
+        self.assertEqual(said.getvalue(), "")
+
+    def test_missing_north_or_latitude_falls_back_and_says_so(self):
+        for gone, word in (("top_faces", "top"), ("latitude", "latitude")):
+            site, said = self.read(**{gone: None})
+            self.assertIsNone(site)
+            self.assertIn(word, said)
+
+    def test_zero_is_a_real_value(self):
+        self.assertEqual(self.read(top_faces=0, latitude=0)[0]["latitude"], 0)
+
+    def test_the_rest_has_defaults(self):
+        site, said = self.read(longitude=None, utc_hours=None, date=None, time=None)
+        self.assertEqual((site["floor"], said), (1, ""))
+        up, bearing = self.h["sun_position"](site)
+        self.assertGreater(up, 30)
+        self.assertTrue(60 < bearing < 120)  # morning sun in the east
+
+    def test_direction_as_word_or_degrees(self):
+        self.assertEqual(self.read(top_faces="sw")[0]["top_faces"], self.read(top_faces=225)[0]["top_faces"])
+        with self.assertRaises(ValueError):
+            self.read(top_faces="up")
+
+    def test_bad_date_or_time_is_explained(self):
+        for bad in ({"date": "June"}, {"time": "25:00"}):
+            with self.assertRaises(ValueError) as e:
+                self.read(**bad)
+            self.assertIn("date", str(e.exception))
+
+    def test_sun_matches_known_positions(self):
+        # Noon height is 90 minus latitude plus the sun's tilt. London time is close to sun time.
+        london = {"latitude": 51.5, "longitude": 0, "utc_hours": 0, "time": "12:00"}
+        for date, height in (("2026-06-21", 61.9), ("2026-12-21", 15.1), ("2026-03-21", 38.7)):
+            up, bearing = self.sun(date=date, **london)
+            self.assertAlmostEqual(up, height, delta=0.7)
+            self.assertAlmostEqual(bearing, 180, delta=4)
+
+    def test_sun_is_in_the_north_at_noon_south_of_the_equator(self):
+        _, bearing = self.sun(latitude=-33.9, longitude=151.2, utc_hours=10, time="12:00")
+        self.assertLess(min(bearing, 360 - bearing), 5)
+
+    def test_sun_moves_from_east_to_west_and_sets(self):
+        self.assertTrue(45 < self.sun(time="09:30")[1] < 90)
+        self.assertTrue(270 < self.sun(time="17:00")[1] < 315)
+        self.assertLess(self.sun(time="22:00")[0], 0)
+
+
+class Exposure(unittest.TestCase):
+    def setUp(self):
+        self.expose = load()["expose"]
+
+    def test_darker_picture_gets_more_exposure(self):
+        stops = [self.expose([[v] * 3] * 100)[1] for v in (0.4, 0.2, 0.1)]
+        self.assertAlmostEqual(stops[1] - stops[0], 1, places=3)
+        self.assertAlmostEqual(stops[2] - stops[1], 1, places=3)
+
+    def test_bright_window_does_not_darken_the_room(self):
+        room = [[0.2] * 3] * 90
+        self.assertAlmostEqual(self.expose(room)[1], self.expose(room + [[50.0] * 3] * 10)[1], places=2)
+
+    def test_warm_cast_is_reduced_but_not_removed(self):
+        gain, _ = self.expose([[0.4, 0.3, 0.2]] * 100)
+        self.assertLess(gain[0], 1)
+        self.assertGreater(gain[2], 1)
+        self.assertGreater(0.4 * gain[0], 0.2 * gain[2])
+
+    def test_black_picture_does_not_fail(self):
+        self.assertTrue(math.isfinite(self.expose([[0, 0, 0]] * 4)[1]))
 
 
 if __name__ == "__main__":

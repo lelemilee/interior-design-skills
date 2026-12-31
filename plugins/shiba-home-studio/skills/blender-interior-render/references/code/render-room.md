@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1340 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1500 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -11,8 +11,10 @@ Each argument is described in SKILL.md.
 Plan coordinates are metres with x to the right and y down the plan.
 Blender gets (x, -y, z), so north on the plan (y = 0 side) is +Y in Blender.
 """
+import datetime
 import json
 import math
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -25,6 +27,8 @@ WARM = (1.0, 0.72, 0.45)
 WINDOW_W = 30.0      # watts per m2 of window, daytime
 FILL_DAY = 1.5      # watts per m2 of ceiling, daytime
 FILL_EVENING = 0.8
+BRIGHT = 0.42        # how bright the middle of a picture lit by real daylight should be
+COMPASS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
 
 # ---------------------------------------------------------------- colours
 
@@ -947,7 +951,152 @@ def sun_window(windows):
     return max(windows, key=lambda w: w[3] * w[4], default=None)
 
 
-def build_lights(plan, st, windows, H, ev):
+def read_site(plan):
+    """The plan's site block with the gaps filled in, or None when daylight cannot be worked out.
+
+    Only the direction the top of the plan faces and the latitude have no sensible stand-in.
+    """
+    site = plan.get("site")
+    if not site:
+        return None
+    facing = site.get("top_faces")
+    if isinstance(facing, str):
+        if facing.upper() not in COMPASS:
+            raise ValueError("The plan's top_faces is " + repr(facing) + ". Use degrees from north or one of: " + ", ".join(COMPASS))
+        facing = COMPASS[facing.upper()]
+    missing = [what for what, v in (("the direction the top of the plan faces", facing), ("the latitude", site.get("latitude"))) if v is None]
+    if missing:
+        print("No real daylight: the plan's site leaves out " + " and ".join(missing) + ". The sun shines through the biggest window instead.")
+        return None
+    lon, utc = site.get("longitude"), site.get("utc_hours")
+    if utc is None:
+        utc = round((lon or 0) / 15)
+    if lon is None:
+        lon = 15 * utc
+    try:
+        day = datetime.date.fromisoformat(site.get("date") or "2026-03-21")
+        clock = datetime.time.fromisoformat(site.get("time") or "10:00")
+    except ValueError:
+        raise ValueError("The plan's site needs a date like 2026-03-21 and a time like 10:00.") from None
+    return {"top_faces": float(facing), "latitude": float(site["latitude"]), "longitude": float(lon), "utc_hours": float(utc),
+            "day": day.timetuple().tm_yday, "clock": clock.hour + clock.minute / 60, "floor": max(1, site.get("floor") or 1)}
+
+
+def sun_position(site):
+    """Height of the sun and its compass bearing, in degrees."""
+    b = math.radians(360 / 365 * (site["day"] - 81))
+    drift = 9.87 * math.sin(2 * b) - 7.53 * math.cos(b) - 1.5 * math.sin(b)  # minutes a sundial runs ahead
+    solar = site["clock"] + (4 * (site["longitude"] - 15 * site["utc_hours"]) + drift) / 60
+    tilt, lat, turn = math.radians(23.45 * math.sin(b)), math.radians(site["latitude"]), math.radians(15 * (solar - 12))
+    up = math.asin(math.sin(lat) * math.sin(tilt) + math.cos(lat) * math.cos(tilt) * math.cos(turn))
+    bearing = math.atan2(-math.sin(turn) * math.cos(tilt), math.cos(lat) * math.sin(tilt) - math.sin(lat) * math.cos(tilt) * math.cos(turn))
+    return math.degrees(up), math.degrees(bearing) % 360
+
+
+def daylight(plan, windows, H, site):
+    """Light the home with a real sky and sun for its place, date and time.
+
+    A room with no window of its own gets its ceiling light switched on.
+    """
+    up, bearing = sun_position(site)
+    if up < 1:
+        raise ValueError("The sun is down at the date and time in the plan's site. Pick another time, or render an evening picture.")
+    world = bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    if world.node_tree is None:
+        world.use_nodes = True
+    nt = world.node_tree
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    for kind in ("MULTIPLE_SCATTERING", "NISHITA"):  # the newer name first, then the one in Blender 4
+        try:
+            sky.sky_type = kind
+            break
+        except TypeError:
+            continue
+    sky.sun_elevation = math.radians(up)
+    sky.sun_rotation = math.radians(bearing - site["top_faces"])
+    balance = nt.nodes.new("ShaderNodeVectorMath")
+    balance.name = "balance"
+    balance.operation = "MULTIPLY"
+    balance.inputs[1].default_value = (1, 1, 1)
+    nt.links.new(sky.outputs[0], balance.inputs[0])
+    nt.links.new(balance.outputs[0], nt.nodes.get("Background").inputs["Color"])
+    for k, (c, inward, ang, ww, wh, zc, t) in enumerate(windows):
+        # A portal gives no light. It tells Cycles where the sky comes in, so pictures are less noisy.
+        loc = c - inward * (t / 2 + 0.03)
+        portal = area_light("portal" + str(k), (loc.x, loc.y, zc), (math.pi / 2, 0, math.atan2(-inward.x, inward.y)), ww, wh, 1.0)
+        portal.data.cycles.is_portal = True
+    lit = [c + inward * (t / 2 + 0.2) for c, inward, ang, ww, wh, zc, t in windows]
+    for room in plan["rooms"]:
+        if not any(inside_room(room["polygon"], p.x, -p.y) for p in lit):
+            ceiling_fill(room, H, FILL_DAY, (1.0, 0.97, 0.92))
+    outside(plan, -3.0 * (site["floor"] - 1) - 0.2)
+
+
+def outside(plan, ground):
+    """A plain made-up view: ground and a few buildings well away from the home."""
+    ends = [p for r in plan["rooms"] for p in r["polygon"]]
+    x0, x1 = min(p[0] for p in ends), max(p[0] for p in ends)
+    y0, y1 = min(p[1] for p in ends), max(p[1] for p in ends)
+    cx, cy = (x0 + x1) / 2, -(y0 + y1) / 2
+    rx, ry = (x1 - x0) / 2, (y1 - y0) / 2
+    box("ground", (9000, 9000, 0.1), (cx, cy, ground - 0.05), mat("plain", hx("8a887c"), 0.95))
+    paint, band = mat("plain", hx("d9d3c7"), 0.9), mat("plain", hx("6f7f8a"), 0.3)
+    for dx, dy, w, d, h in ((-35, ry + 90, 70, 14, 30), (55, ry + 115, 50, 14, 38), (rx + 110, -16, 14, 80, 32),
+                            (-rx - 100, 25, 14, 60, 34), (-10, -ry - 85, 80, 14, 28)):
+        parts = [box("block", (w, d, h), (cx + dx, cy + dy, ground + h / 2), paint)]
+        parts += [box("band", (w + 0.2, d + 0.2, 1.2), (cx + dx, cy + dy, ground + n * 3 + 1.9), band) for n in range(h // 3)]
+        for part in parts:
+            part.visible_shadow = False  # made-up buildings must not take away real sun
+
+
+def meter(scene):
+    """Set exposure and white balance the way a camera does, from a tiny first picture."""
+    r = scene.render
+    keep = (r.resolution_x, r.resolution_y, scene.cycles.samples, r.filepath, r.use_file_extension)
+    balance = scene.world.node_tree.nodes["balance"]
+    balance.inputs[1].default_value = (1, 1, 1)
+    with tempfile.TemporaryDirectory() as folder:
+        r.resolution_x, r.resolution_y, scene.cycles.samples = 96, 64, 64
+        r.filepath, r.use_file_extension = str(Path(folder) / "meter"), False
+        r.image_settings.file_format = "OPEN_EXR"
+        bpy.ops.render.render(write_still=True)
+        picture = bpy.data.images.load(r.filepath)
+        px = list(picture.pixels)
+        bpy.data.images.remove(picture)
+    r.image_settings.file_format = "PNG"
+    r.resolution_x, r.resolution_y, scene.cycles.samples, r.filepath, r.use_file_extension = keep
+    gain, scene.view_settings.exposure = expose([px[i:i + 3] for i in range(0, len(px), 4)])
+    balance.inputs[1].default_value = gain
+
+
+def expose(pixels, want=BRIGHT, share=0.5):
+    """White balance gains and exposure in stops for a picture given as linear colours.
+
+    The darkest twentieth and the brightest part, mostly windows, do not count.
+    Only a share of a colour cast is taken out, so a warm room stays warm.
+    """
+    def light(p):
+        return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+
+    ranked = sorted(pixels, key=light)
+    ranked = ranked[len(ranked) // 20: max(len(ranked) * 17 // 20, len(ranked) // 20 + 1)]
+    mean = [sum(p[k] for p in ranked) / len(ranked) + 1e-6 for k in range(3)]
+    gain = tuple((light(mean) / m) ** share for m in mean)
+    level = math.exp(sum(math.log(max(light([v * g for v, g in zip(p, gain)]), 1e-6)) for p in ranked) / len(ranked))
+    return gain, math.log2(want / level)
+
+
+def ceiling_fill(room, H, watts, color):
+    xs = [x for x, _ in room["polygon"]]
+    ys = [y for _, y in room["polygon"]]
+    sx, sy = max(xs) - min(xs), max(ys) - min(ys)
+    area_light("fill_" + room["name"], ((min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, H - 0.02),
+               (0, 0, 0), sx * 0.6, sy * 0.6, watts * sx * sy, color)
+
+
+def build_lights(plan, st, windows, H, ev, site=None):
+    """The studio light: a lamp in each window and a soft fill. With a site, the sun stands where it really would."""
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     if world.node_tree is None:
@@ -965,6 +1114,9 @@ def build_lights(plan, st, windows, H, ev):
         big = sun_window(windows)
         turn = sun_turn(big[1].x, big[1].y) if big else math.radians(28)
         so.rotation_euler = (math.radians(-48), 0, turn)
+        if site:
+            up, bearing = sun_position(site)
+            so.rotation_euler = (math.radians(max(up, 10) - 90), 0, math.radians(site["top_faces"] - bearing))
     for k, (c, inward, ang, ww, wh, zc, t) in enumerate(windows):
         if ev:
             continue
@@ -972,13 +1124,7 @@ def build_lights(plan, st, windows, H, ev):
         rot_z = math.atan2(-inward.x, inward.y)
         area_light("window" + str(k), (loc.x, loc.y, zc), (math.pi / 2, 0, rot_z), ww, wh, WINDOW_W * ww * wh, (0.95, 0.97, 1.0))
     for r in plan["rooms"]:
-        xs = [x for x, _ in r["polygon"]]
-        ys = [y for _, y in r["polygon"]]
-        sx, sy = max(xs) - min(xs), max(ys) - min(ys)
-        e = (FILL_DAY if not ev else FILL_EVENING) * sx * sy
-        col = (1.0, 0.97, 0.92) if not ev else WARM
-        area_light("fill_" + r["name"], ((min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, H - 0.02),
-                   (0, 0, 0), sx * 0.6, sy * 0.6, e, col)
+        ceiling_fill(r, H, FILL_EVENING if ev else FILL_DAY, WARM if ev else (1.0, 0.97, 0.92))
 
 
 def file_word(text, index=0, taken=()):
@@ -1211,12 +1357,18 @@ def set_camera(c):
     cam = bpy.data.cameras.new(c["name"])
     cam.lens = c.get("lens", 20)
     cam.clip_start = 0.05
+    cam.clip_end = 9000
     ob = bpy.data.objects.new(c["name"], cam)
     COLL.objects.link(ob)
     fx, fy, fz = c["from"]
     lx, ly, lz = c["look"]
     ob.location = (fx, -fy, fz)
-    ob.rotation_euler = (Vector((lx, -ly, lz)) - Vector((fx, -fy, fz))).to_track_quat("-Z", "Y").to_euler()
+    run, drop = math.hypot(lx - fx, ly - fy), lz - fz
+    if abs(drop) <= 0.35 * run:
+        # Stay level and shift the lens, as architects' photographers do, so walls stand upright.
+        cam.shift_y = drop / run * cam.lens / cam.sensor_width
+        drop = 0.0
+    ob.rotation_euler = Vector((lx - fx, fy - ly, drop)).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = ob
     return ob
 
@@ -1306,6 +1458,8 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
     if style not in presets:
         raise ValueError("Unknown style " + repr(style) + ". Pick one of: " + ", ".join(presets))
     ev = bool(evening)
+    site = None if ev or flat else read_site(plan_data)
+    real = bool(site) and not overview
     scene = reset()
     st = Style(presets[style])
     configure_render(scene, (int(size[0]), int(size[1])), samples)
@@ -1321,7 +1475,10 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
         windows, H = build_walls(plan_data, st, ev)
         build_rooms(plan_data, st, H, ceiling=not overview)
         build_furniture(plan_data, st, H, ev, set(hide))
-        build_lights(plan_data, st, windows, H, ev)
+        if real:
+            daylight(plan_data, windows, H, site)
+        else:
+            build_lights(plan_data, st, windows, H, ev, site)
         cams = plan_data.get("cameras") or auto_cameras(plan_data)
         if overview:
             cams = [overview_camera(plan_data)]
@@ -1338,6 +1495,9 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
         stem = str(out_dir / (style + "-" + taken[-1] + ("-evening" if ev else "")))
         scene.render.filepath = stem
         scene.render.use_file_extension = True
+        if real:
+            meter(scene)
+            scene.view_settings.exposure += exposure
         bpy.ops.render.render(write_still=True)
         written.append(stem + scene.render.file_extension)
     if save_blend:

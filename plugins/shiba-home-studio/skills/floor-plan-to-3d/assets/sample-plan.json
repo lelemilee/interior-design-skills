@@ -590,5 +590,14 @@
       ],
       "lens": 16
     }
-  ]
+  ],
+  "site": {
+    "top_faces": "S",
+    "latitude": 40.4,
+    "longitude": -3.7,
+    "utc_hours": 1,
+    "date": "2026-03-21",
+    "time": "11:00",
+    "floor": 5
+  }
 }
