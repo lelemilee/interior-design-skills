@@ -146,6 +146,27 @@ class LayoutCheck(unittest.TestCase):
                       [("bottom", 0.5, 0.9), ("top", 5, 0.9), (0, 1.0, 0.8), (1, 1.0, 0.8)], shelf)
         self.assertIn("walk", {about for about, _ in self.kinds(p)})
 
+    def test_balcony_door_does_not_hide_a_blocked_entrance(self):
+        # A wardrobe closes off the whole hall. The balcony door on the far side is no way around it.
+        wardrobe = {"type": "wardrobe", "at": [1.7, 1.5], "w": 2.8, "d": 0.4, "facing": "E"}
+        p = self.flat([("Hall", 3), ("Living", 6)], [("left", 1, 0.9), ("right", 1, 0.9), (0, 1.0, 1.0)], wardrobe)
+        for walls in (p["walls"], p["walls"][::-1]):
+            self.assertIn(("walk", "Living"), self.kinds(dict(p, walls=walls)))
+
+    def test_garage_door_is_not_mistaken_for_the_front_door(self):
+        p = self.flat([("Living", 6), ("Garage", 3)], [("bottom", 1, 0.9), ("bottom", 7, 0.9)], {"type": "plant", "at": [1, 1]})
+        self.assertEqual(self.kinds(p), {("walk", "Garage")})
+        bottom = p["walls"][2]
+        bottom.update({"from": bottom["to"], "to": bottom["from"]})
+        for o in bottom["openings"]:
+            o["at"] = 9 - o["at"] - o["width"]
+        self.assertEqual(self.kinds(p), {("walk", "Garage")})
+
+    def test_island_too_close_to_one_end_is_not_a_peninsula(self):
+        run = {"type": "counter", "at": [1.75, 0.4], "w": 3.3, "d": 0.6, "facing": "S"}
+        island = {"type": "island", "at": [1.0, 1.2], "w": 1.8, "d": 0.8, "facing": "S"}
+        self.assertIn(("space", "Room"), self.kinds(self.box(run, island)))
+
     def test_peninsula_or_fridge_at_the_end_of_a_counter_is_fine(self):
         for counter, other in ((2.0, {"type": "island", "at": [3.0, 1.4], "w": 1.4, "d": 0.8, "facing": "E"}),
                                (1.8, {"type": "fridge", "at": [0.45, 1.1], "w": 0.7, "d": 0.7, "facing": "E"})):
@@ -170,8 +191,13 @@ class LayoutCheck(unittest.TestCase):
     def test_wide_door_opens_as_two_leaves(self):
         sofa = {"type": "sofa", "at": [2, 1.9], "w": 2.0, "d": 0.9, "facing": "N"}
         self.assertEqual(self.check(self.box(sofa, doors=[("top", 1, 1.8)])), [])
+        # Closer by, it depends on whether the door slides, unless the plan says that it swings in.
         sofa["at"] = [2, 1.0]
-        self.assertIn(("door", "Room"), self.kinds(self.box(sofa, doors=[("top", 1, 1.8)])))
+        p = self.box(sofa, doors=[("top", 1, 1.8)])
+        self.assertIn(("door", "Room"), self.kinds(p, "not checked"))
+        self.assertNotIn(("door", "Room"), self.kinds(p))
+        p["walls"][0]["openings"][0]["opens_into"] = "Room"
+        self.assertIn(("door", "Room"), self.kinds(p))
 
     def test_rooms_with_the_same_name_are_told_apart(self):
         p = self.flat([("Hall", 3), ("Bedroom", 3), ("Bedroom", 3)], [("bottom", 1, 0.9), (0, 1.0, 0.8)])

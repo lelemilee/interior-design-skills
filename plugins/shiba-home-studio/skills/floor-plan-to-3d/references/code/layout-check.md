@@ -1,6 +1,6 @@
 # `layout_check.py`
 
-Save the code block below as `layout_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 498 lines long. It reads a plan JSON and lists what would not work in a real home. It needs only Python.
+Save the code block below as `layout_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 508 lines long. It reads a plan JSON and lists what would not work in a real home. It needs only Python.
 
 ```python
 """Check a plan JSON for things that would not work in a real home.
@@ -306,6 +306,10 @@ def check(plan, hide=()):
         free = [w for w in ways if not w[1]]
         if not free:
             room, hits = min(ways, key=lambda w: (is_hall(w[0]), len(w[1])))
+            if hole["is"]["width"] > WIDE_DOOR and "opens_into" not in hole["is"]:
+                say("not checked", "door", room, "The door (" + wide + ") is fine if it slides. Leaves that swing into the " + room.lower()
+                    + " would hit the " + " and the ".join(hits) + ".", at)
+                continue
             say("problem", "door", room, "The door (" + wide + ") hits the " + " and the ".join(hits) + " when it opens into the "
                 + room.lower() + ".", at)
             continue
@@ -344,6 +348,9 @@ def check(plan, hide=()):
 
         for local, _ in near * joins:
             part = closest(local, a0, a1)
+            along, out = (max(p[k] for p in local) - min(p[k] for p in local) for k in (1 - axis, axis))
+            if along > out + 0.05:
+                continue  # it runs along the counter, so it is an island pushed too close
             if part and min(p[axis] for p in part) - start < JOINED:
                 lo, hi = min(p[1 - axis] for p in part), max(p[1 - axis] for p in part)
                 if lo - a0 < END and a1 - hi >= STAND:
@@ -415,12 +422,14 @@ def front_doors(holes):
 def walk(plan, walls, holes, shapes):
     """The widest way from the front door to each room, and where it is narrowest.
 
-    A plan does not say which outer door is the front door. A garden or balcony
-    door is one too, so each is tried and the one with the best result counts.
+    A plan does not say which outer door is the front door. One into a hall
+    comes first. Otherwise each is tried and the one with the best result
+    counts, because a garden or balcony door may well have a sofa across it.
     """
     fronts = front_doors(holes)
     if not fronts:
         return [("not checked", "home", "No front door is drawn in an outer wall, so walking routes were not checked.", (0, 0))]
+    fronts = [h for h in fronts if any(room and is_hall(room) for room in h["sides"].values())] or fronts
     # Nobody walks out of one outer door and in through another to reach a room.
     walls = walls + [h["shape"] for h in holes if h["outer"] and h["is"]["kind"] != "window"
                      and list(h["sides"].values()).count(None) == 1]
@@ -457,14 +466,15 @@ def walk(plan, walls, holes, shapes):
             known[spot] = (2 * min(wall, thing) if wall and thing else 0.0, room_number(plan, x, y))
         return known[spot]
 
-    def score(found):
-        return [sum(f[0] == level for f in found) for level in ("problem", "tight")]
+    def score(result):
+        found, ground = result
+        return [sum(f[0] == level for f in found) for level in ("problem", "tight")] + [-ground]
 
-    return min((routes(plan, front, width, x0, y0, across, down) for front in fronts), key=score)
+    return min((routes(plan, front, width, x0, y0, across, down) for front in fronts), key=score)[0]
 
 
 def routes(plan, front, width, x0, y0, across, down):
-    """What is wrong with the ways in from one front door."""
+    """What is wrong with the ways in from one front door, and how much ground they reach."""
     fx, fy = middle(front["shape"])
     start = min(((i, j) for i in range(across) for j in range(down)
                  if math.hypot(x0 + i * STEP - fx, y0 + j * STEP - fy) < front["half"] + 0.45
@@ -500,5 +510,5 @@ def routes(plan, front, width, x0, y0, across, down):
             out.append(("problem" if wide < NARROW - STEP / 2 else "tight", name,
                         "The way from the front door to the " + name.lower() + f" narrows to about {wide:.1f} m. Allow {WALKWAY:.1f} m.",
                         (x0 + spot[0] * STEP, y0 + spot[1] * STEP)))
-    return out
+    return out, len(done)
 ```

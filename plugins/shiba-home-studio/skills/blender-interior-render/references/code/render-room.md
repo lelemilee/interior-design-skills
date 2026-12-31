@@ -995,7 +995,7 @@ def read_site(plan):
     try:
         day = datetime.date.fromisoformat(site.get("date") or "2026-03-21")
         clock = datetime.time.fromisoformat(site.get("time") or "10:00")
-    except ValueError:
+    except (TypeError, ValueError):
         raise ValueError("The plan's site needs a date like 2026-03-21 and a time like 10:00.") from None
     return {"top_faces": float(facing), "latitude": float(site["latitude"]), "longitude": float(lon), "utc_hours": float(utc),
             "day": day.timetuple().tm_yday, "clock": clock.hour + clock.minute / 60, "floor": max(1, site.get("floor") or 1)}

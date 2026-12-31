@@ -357,7 +357,7 @@ class Site(unittest.TestCase):
             self.h["read_site"]({"site": "top of the plan faces north"})
 
     def test_bad_date_or_time_is_explained(self):
-        for bad in ({"date": "June"}, {"time": "25:00"}):
+        for bad in ({"date": "June"}, {"time": "25:00"}, {"time": 10}):
             with self.assertRaises(ValueError) as e:
                 self.read(**bad)
             self.assertIn("date", str(e.exception))
