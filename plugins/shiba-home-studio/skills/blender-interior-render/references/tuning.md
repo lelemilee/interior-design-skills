@@ -30,6 +30,7 @@ Copy a block in `assets/styles.json` and change it:
 | Whole picture black by day | A camera in the plan is inside a piece of furniture, often a wardrobe in a corner. Move its from point clear of the furniture. The automatic cameras already keep clear |
 | Black patches on a flat surface | Two faces sit exactly on the same plane. Move one piece by a few millimetres |
 | Very noisy picture | Raise `samples`, or add light: rooms lit only by a small window are noisy |
+| An inner door is drawn shut | It would hit furniture or a camera whichever way it opens. Move the piece, or say in the plan which room the door opens into and which end the hinge is |
 | Furniture inside a wall | Its `at` plus half its depth runs past the wall. Remember `w` and `d` swap direction when `facing` is `E` or `W` |
 | `ModuleNotFoundError: bmesh` | The code is not running in Blender's Python. Use Blender itself, or the `bpy` module, which includes `bmesh` |
 | Render takes very long | Lower `size` and `samples` for drafts. Cycles uses the CPU unless a GPU is chosen in Blender's preferences |
