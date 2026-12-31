@@ -34,6 +34,8 @@ Opening fields:
 | `width` | opening width |
 | `sill` | windows only: height of the bottom edge (default 0.9) |
 | `head` | height of the top edge (default 2.1) |
+| `opens_into` | doors only, optional: name of the room the door swings into. Without it the tools pick a side that is free |
+| `hinge` | doors only, optional: `start` or `end`, the end of the door that holds the hinges, counted along the wall like `at` |
 
 Walls may overlap at corners; the tools extend each wall by half its thickness so corners close.
 
