@@ -1,0 +1,1 @@
+Before and after pictures for the pull request "Add a layout check, physics fixes and real daylight". Nothing here is part of the plugin. This branch is not meant to be merged and can be deleted with the pull request.
