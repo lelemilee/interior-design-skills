@@ -60,7 +60,7 @@ The pictures are PNG files in the pictures folder. Each is named with the style 
 
 ## Workflow
 
-1. Get or make the plan JSON. Check there is a camera per room you care about; if not, add them, one for every room you want, because any camera in the plan replaces all the automatic ones (each standing at 1.5 m in a corner clear of furniture and looking across the room).
+1. Get or make the plan JSON. Check there is a camera per room you care about; if not, add them, one for every room you want, because any camera in the plan replaces all the automatic ones (each standing at 1.5 m in a corner clear of furniture and looking across the room). If the person can say which way the plan faces and which city the home is in, add the site described in the plan format, so daytime pictures show its real sun.
 2. Do a quick draft first, at 600 by 400 pixels with 24 samples. Look at every picture before going further. Check that nothing is floating, blocking the camera or poking through a wall.
 3. Render the styles the person picked, then the final size (1200 by 800 at 96 samples takes a few minutes per picture on a laptop CPU).
 4. Offer an evening version of their favourite and the flat lay for the shortlist.

@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1047 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1533 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -11,8 +11,10 @@ Each argument is described in SKILL.md.
 Plan coordinates are metres with x to the right and y down the plan.
 Blender gets (x, -y, z), so north on the plan (y = 0 side) is +Y in Blender.
 """
+import datetime
 import json
 import math
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -25,6 +27,8 @@ WARM = (1.0, 0.72, 0.45)
 WINDOW_W = 30.0      # watts per m2 of window, daytime
 FILL_DAY = 1.5      # watts per m2 of ceiling, daytime
 FILL_EVENING = 0.8
+BRIGHT = 0.42        # how bright the middle of a picture lit by real daylight should be
+COMPASS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
 
 # ---------------------------------------------------------------- colours
 
@@ -45,6 +49,15 @@ def shade(c, f):
 # ---------------------------------------------------------------- materials
 
 _MATS = {}
+_WOOD = {}  # colour and roughness of each wood material, by its name
+
+
+def along(material, size):
+    """The same wood with its grain along the longest side of the piece."""
+    if material is None or material.name not in _WOOD:
+        return material
+    color, rough = _WOOD[material.name]
+    return mat("wood", color, rough, axis=max(range(3), key=lambda i: size[i]))
 
 
 def _set(node, name, value):
@@ -119,7 +132,9 @@ def mat(kind, color, rough=0.5, **k):
     base = bsdf.inputs["Base Color"]
 
     if kind == "wood":
-        vec = _coords(nt, (2.0, 2.0, 40.0) if k.get("vertical") else (40.0, 2.0, 2.0))
+        axis = k.get("axis", 2 if k.get("vertical") else 0)
+        vec = _coords(nt, tuple(1.2 if i == axis else 34.0 for i in range(3)))
+        _WOOD[m.name] = (tuple(color), rough)
         nt.links.new(_ramp(nt, _noise(nt, vec, 1.6, 8.0), shade(color, 0.72), shade(color, 1.12)), base)
         _set(bsdf, "Specular IOR Level", 0.35)
     elif kind in ("cement", "lime"):
@@ -163,7 +178,17 @@ def mat(kind, color, rough=0.5, **k):
         fr = nt.nodes.new("ShaderNodeFresnel")
         fr.inputs["IOR"].default_value = 1.45
         mix = nt.nodes.new("ShaderNodeMixShader")
-        nt.links.new(fr.outputs[0], mix.inputs[0])
+        # A pane is one thin sheet, so only the side facing the camera reflects.
+        back = nt.nodes.new("ShaderNodeNewGeometry")
+        front_only = nt.nodes.new("ShaderNodeMath")
+        front_only.operation = "MULTIPLY"
+        flip = nt.nodes.new("ShaderNodeMath")
+        flip.operation = "SUBTRACT"
+        flip.inputs[0].default_value = 1.0
+        nt.links.new(back.outputs["Backfacing"], flip.inputs[1])
+        nt.links.new(fr.outputs[0], front_only.inputs[0])
+        nt.links.new(flip.outputs[0], front_only.inputs[1])
+        nt.links.new(front_only.outputs[0], mix.inputs[0])
         nt.links.new(tr.outputs[0], mix.inputs[1])
         nt.links.new(gl.outputs[0], mix.inputs[2])
         # Shadow rays pass straight through, so the sun lands on the floor.
@@ -174,8 +199,8 @@ def mat(kind, color, rough=0.5, **k):
         nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], clear.inputs[2])
         nt.links.new(clear.outputs[0], out.inputs["Surface"])
     elif kind == "plank":
-        b = _brick(nt, shade(color, 0.92), shade(color, 1.06), shade(color, 0.6), 2.0, 0.19, 0.5)
-        f = _noise(nt, _coords(nt, (30.0, 2.0, 2.0)), 1.5, 8.0)
+        b = _brick(nt, shade(color, 0.92), shade(color, 1.06), shade(color, 0.6), 1.5, 0.12, 0.37, 0.0015)
+        f = _noise(nt, _coords(nt, (1.5, 34.0, 2.0)), 1.5, 8.0)
         grain = _ramp(nt, f, (0.82, 0.82, 0.82, 1), (1.05, 1.05, 1.05, 1))
         mx = nt.nodes.new("ShaderNodeMix")
         mx.data_type = "RGBA"
@@ -252,7 +277,16 @@ def box(name, size, loc, material, parent=None, rot=(0, 0, 0), bevel=0.0):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
-    return _link(name, bm, material, loc, rot, parent, bevel, False)
+    ob = _link(name, bm, along(material, size), loc, rot, parent, bevel, False)
+    if material is not None and material.name in _WOOD:
+        # Veneer: the two end faces get grain along their own longer side.
+        end = max(range(3), key=lambda i: size[i])
+        rest = [0.0 if i == end else size[i] for i in range(3)]
+        ob.data.materials.append(along(material, rest))
+        for f in ob.data.polygons:
+            if abs(f.normal[end]) > 0.9:
+                f.material_index = 1
+    return ob
 
 
 def cyl(name, r, h, loc, material, parent=None, rot=(0, 0, 0), r2=None, seg=40, bevel=0.0):
@@ -261,7 +295,7 @@ def cyl(name, r, h, loc, material, parent=None, rot=(0, 0, 0), r2=None, seg=40, 
                           radius2=r if r2 is None else r2, depth=h)
     for f in bm.faces:
         f.smooth = abs(f.normal.z) < 0.9  # smooth sides, flat caps
-    return _link(name, bm, material, loc, rot, parent, bevel, False)
+    return _link(name, bm, along(material, (2 * r, r, h)), loc, rot, parent, bevel, False)
 
 
 def ball(name, r, loc, material, parent=None, scale=(1, 1, 1)):
@@ -269,6 +303,27 @@ def ball(name, r, loc, material, parent=None, scale=(1, 1, 1)):
     bmesh.ops.create_icosphere(bm, subdivisions=3, radius=r)
     bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts)
     return _link(name, bm, material, loc, (0, 0, 0), parent, 0.0, True)
+
+
+def pillow(name, size, loc, material, parent=None, rot=(0, 0, 0), n=14):
+    """A stuffed cushion: full in the middle, thin at the seams. Thickness is along Z."""
+    bm = bmesh.new()
+    rows = []
+    for side in (1, -1):
+        g = []
+        for i in range(n + 1):
+            for j in range(n + 1):
+                a, b = 2 * i / n - 1, 2 * j / n - 1
+                pinch = 1 - 0.06 * (1 - abs(a)) * abs(b) ** 6 - 0.06 * (1 - abs(b)) * abs(a) ** 6
+                z = side * 0.5 * size[2] * ((1 - a ** 4) * (1 - b ** 4)) ** 0.5
+                g.append(bm.verts.new((a * size[0] / 2 * pinch, b * size[1] / 2 * pinch, z)))
+        rows.append(g)
+        for i in range(n):
+            for j in range(n):
+                q = [g[i * (n + 1) + j], g[(i + 1) * (n + 1) + j], g[(i + 1) * (n + 1) + j + 1], g[i * (n + 1) + j + 1]]
+                bm.faces.new(q if side > 0 else q[::-1])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    return _link(name, bm, material, loc, rot, parent, 0.0, True)
 
 
 def rod(name, a, b, r, material, parent=None):
@@ -391,8 +446,8 @@ def pillows(p, st, w, d, ev):
     mats = [st.a1, st.a2, st.linen]
     xs = [-w / 2 + 0.45, w / 2 - 0.45, -w / 2 + 0.85]
     for i, x in enumerate(xs[: 3 if w > 2 else 2]):
-        box("pillow", (0.44, 0.14, 0.42), (x, d / 2 - 0.36, 0.68), mats[i], p,
-            rot=(math.radians(-15), 0, math.radians(8 * (1 if i % 2 else -1))), bevel=0.06)
+        pillow("pillow", (0.46, 0.46, 0.17), (x, d / 2 - 0.36, 0.655), mats[i], p,
+               rot=(math.radians(72), 0, math.radians(8 * (1 if i % 2 else -1))))
 
 
 def table(p, st, w, d, ev, h=0.4):
@@ -484,28 +539,36 @@ def pendant(p, st, H, ev):
         point_light("pendant", (0, 0, 1.5), 60, parent=p, radius=0.06)
 
 
-def tv_console(p, st, w, d, ev, H=2.6):
+def tv_console(p, st, w, d, ev, H=2.6, run=(-9.0, 9.0)):
+    """run is how far the bare wall behind reaches to each side, so nothing hangs over an opening."""
     s = st.s
     box("console", (w, d, 0.42), (0, 0, 0.27), st.wood, p, bevel=0.006)
     for sx in (-1, 1):
         box("leg", (0.04, d - 0.06, 0.06), (sx * (w / 2 - 0.1), 0, 0.03), st.metal, p)
-    pw, back = w + 1.0, d / 2 + 0.015
-    if s.get("slats"):
-        box("panel", (pw, 0.02, H), (0, back + 0.01, H / 2), st.dark, p)
-        n = int(pw / 0.09)
+    back = d / 2 + 0.015
+    wide = w / 2 + (0.5 if s.get("slats") or s.get("flutes") else 1.0)
+    lo, hi = max(-wide, run[0]), min(wide, run[1])
+    pw, mid = hi - lo, (lo + hi) / 2
+    if pw < 0.3:
+        pass  # a window or door right behind leaves no wall to dress
+    elif s.get("slats"):
+        box("panel", (pw, 0.02, H), (mid, back + 0.01, H / 2), st.dark, p)
+        n = max(1, int(pw / 0.09))
         for i in range(n):
-            box("slat", (0.045, 0.03, H - 0.02), (-pw / 2 + 0.045 + i * pw / n, back - 0.01, H / 2), st.wood_v, p)
+            box("slat", (0.045, 0.03, H - 0.02), (lo + pw / n * (i + 0.5), back - 0.01, H / 2), st.wood_v, p)
     elif s.get("flutes"):
-        box("panel", (pw, 0.02, H), (0, back + 0.01, H / 2), st.feature, p)
-        n = int(pw / 0.06)
+        box("panel", (pw, 0.02, H), (mid, back + 0.01, H / 2), st.feature, p)
+        n = max(1, int(pw / 0.06))
         for i in range(n):
-            cyl("flute", 0.025, H - 0.02, (-pw / 2 + 0.03 + i * pw / n, back - 0.005, H / 2), st.feature, p, seg=12)
+            cyl("flute", 0.025, H - 0.02, (lo + pw / n * (i + 0.5), back - 0.005, H / 2), st.feature, p, seg=12)
     elif s.get("feature_wall") or s.get("limewash") or s.get("two_tone"):
         h = 1.2 if s.get("two_tone") else H
-        box("panel", (pw + 1.0, 0.02, h), (0, back, h / 2), st.feature, p)
+        box("panel", (pw, 0.02, h), (mid, back, h / 2), st.feature, p)
     box("tv", (1.4, 0.04, 0.8), (0, back - 0.04, 1.25), st.dark, p, bevel=0.005)
     if s.get("light_frames"):
         for sx in (-1, 1):
+            if not run[0] < sx * (w / 2 + 0.25) - 0.25 < sx * (w / 2 + 0.25) + 0.25 < run[1]:
+                continue
             box("frame", (0.5, 0.03, 0.65), (sx * (w / 2 + 0.25), back - 0.03, 1.55), st.white, p)
             box("art", (0.4, 0.035, 0.55), (sx * (w / 2 + 0.25), back - 0.035, 1.55), st.a1 if sx < 0 else st.a2, p)
     cyl("vase", 0.07, 0.28, (w / 2 - 0.2, 0, 0.62), st.a2, p, r2=0.04)
@@ -520,20 +583,69 @@ def plant(p, st, w, d, ev):
         ball("leaf", 0.16, (math.cos(a) * 0.12, math.sin(a) * 0.12, h), leaf, p, scale=(1, 0.35, 1.6))
 
 
-def counter(p, st, w, d, ev, H=2.6):
+def gaps(lo, hi, holes, least=0.02):
+    """The parts of lo to hi that no hole covers, leaving out slivers."""
+    out, cur = [], lo
+    for a, b in sorted(holes):
+        if min(a, hi) - cur >= least:
+            out.append((cur, min(a, hi)))
+        cur = max(cur, b)
+    if hi - cur >= least:
+        out.append((cur, hi))
+    return out
+
+
+def hob_place(w, holes):
+    """Where the hob and the sink go: the hob clear of any window, the sink on the other side.
+
+    The hob is None on a short counter, and hood is False when a window leaves no wall for one.
+    """
+    if w < 1.3:
+        return None, 0.0, False
+    for x in (w / 4, -w / 4):
+        if gaps(x - 0.3, x + 0.3, [h[:2] for h in holes if h[3] > 1.5]) == [(x - 0.3, x + 0.3)]:
+            return x, -x, True
+    return w / 4, -w / 4, False
+
+
+def counter(p, st, w, d, ev, H=2.6, holes=()):
+    """holes are the openings in the wall behind: x from, x to, bottom, top."""
     body = st.white if st.s.get("sofa") != "frame" else st.wood
-    box("base", (w, d, 0.86), (0, 0, 0.43), body, p)
-    box("top", (w + 0.02, d + 0.02, 0.04), (0, 0, 0.88), st.stone, p)
-    box("splash", (w, 0.02, 0.55), (0, d / 2 - 0.01, 1.175), mat("tile", st.c["accent2"], 0.3), p)
-    box("upper", (w, 0.35, 0.7), (0, d / 2 - 0.175, 1.85), body, p)
-    box("sink", (0.6, 0.4, 0.02), (-w / 4, -0.02, 0.905), st.metal, p)
-    box("hob", (0.6, 0.5, 0.01), (w / 4, -0.02, 0.905), st.dark, p)
-    for i in range(int(w / 0.6)):
-        box("gap", (0.004, 0.005, 0.8), (-w / 2 + 0.6 * (i + 1), -d / 2 - 0.002, 0.43), st.dark, p)
+    box("base", (w, d - 0.02, 0.76), (0, 0.01, 0.48), body, p)
+    box("plinth", (w - 0.02, d - 0.08, 0.1), (0, 0.03, 0.05), st.dark, p)
+    box("top", (w + 0.02, d + 0.02, 0.04), (0, -0.01, 0.88), st.stone, p)
+    tile = mat("tile", st.c["accent2"], 0.3)
+    for a, b in gaps(-w / 2, w / 2, [h[:2] for h in holes]):
+        box("splash", (b - a, 0.02, 0.6), ((a + b) / 2, d / 2 - 0.01, 1.2), tile, p)
+    for a, b, low, high in holes:
+        a, b = max(a, -w / 2), min(b, w / 2)
+        if low > 0.92 and b > a:
+            box("splash", (b - a, 0.02, min(low, 1.5) - 0.9), ((a + b) / 2, d / 2 - 0.01, (min(low, 1.5) + 0.9) / 2), tile, p)
+    hob, sink, hood = hob_place(w, holes)
+    # Wall cabinets keep clear of windows and of the hood.
+    taken = [(h[0] - 0.05, h[1] + 0.05) for h in holes if h[3] > 1.5] + ([(hob - 0.3, hob + 0.3)] if hood else [])
+    for a, b in gaps(-w / 2, w / 2, taken, 0.3):
+        n = max(1, round((b - a) / 0.5))
+        u = (b - a) / n
+        for i in range(n):
+            box("upper", (u - 0.004, 0.35, 0.7), (a + u * (i + 0.5), d / 2 - 0.175, 1.85), body, p, bevel=0.002)
+    if hood:
+        # The hood hangs 0.76 m above the hob.
+        box("hood", (0.6, 0.45, 0.06), (hob, d / 2 - 0.225, 1.70), st.metal, p)
+        box("chimney", (0.592, 0.35, 0.47), (hob, d / 2 - 0.175, 1.965), body, p)
+    if hob is not None:
+        box("hob", (0.6, 0.5, 0.01), (hob, -0.02, 0.905), st.dark, p)
+    box("sink", (min(0.6, w - 0.1), 0.4, 0.02), (sink, -0.02, 0.895), st.metal, p)
+    rod("tap", (sink, d / 2 - 0.08, 0.9), (sink, d / 2 - 0.08, 1.12), 0.012, st.metal, p)
+    rod("spout", (sink, d / 2 - 0.08, 1.12), (sink, d / 2 - 0.26, 1.10), 0.01, st.metal, p)
+    for i in range(1, round(w / 0.6)):
+        box("gap", (0.004, 0.005, 0.74), (-w / 2 + w / round(w / 0.6) * i, -d / 2 + 0.018, 0.48), st.dark, p)
 
 
 def island(p, st, w, d, ev):
-    box("base", (w - 0.1, d - 0.25, 0.86), (0, 0.12, 0.43), st.wood, p)
+    # The base meets the top, and leaves up to 0.4 m of knee room for the stools.
+    base = max(d - 0.42, min(d - 0.1, 0.4))  # a shallow island gives up knee room to stay steady
+    box("base", (w - 0.06, base, 0.88), (0, (d - base) / 2 - 0.01, 0.44), st.wood, p)
     box("top", (w, d, 0.04), (0, 0, 0.9), st.stone, p)
     n = 3 if w >= 1.8 else 2
     for i in range(n):
@@ -546,8 +658,9 @@ def island(p, st, w, d, ev):
 def chair(p, st, w, d, ev):
     seat = st.cushion
     box("seat", (0.45, 0.45, 0.05), (0, 0, 0.46), seat, p, bevel=0.015)
-    box("back", (0.43, 0.04, 0.42), (0, 0.21, 0.72), st.wood, p, rot=(math.radians(-6), 0, 0), bevel=0.01)
+    box("back", (0.43, 0.025, 0.24), (0, 0.225, 0.78), st.wood, p, rot=(math.radians(-6), 0, 0), bevel=0.01)
     for sx in (-1, 1):
+        rod("post", (sx * 0.19, 0.195, 0.44), (sx * 0.19, 0.225, 0.8), 0.013, st.wood, p)
         for sy in (-1, 1):
             cyl("leg", 0.02, 0.44, (sx * 0.19, sy * 0.19, 0.22), st.wood, p, r2=0.015)
 
@@ -568,14 +681,14 @@ def dining_table(p, st, w, d, ev, seats=4):
 
 
 def bed(p, st, w, d, ev):
-    box("frame", (w + 0.06, d + 0.04, 0.28), (0, 0, 0.16), st.wood, p, bevel=0.01)
-    box("mattress", (w - 0.04, d - 0.08, 0.22), (0, -0.02, 0.4), st.white, p, bevel=0.04)
+    box("frame", (w + 0.06, d - 0.02, 0.28), (0, 0, 0.16), st.wood, p, bevel=0.01)
+    box("mattress", (w - 0.04, d - 0.14, 0.22), (0, -0.04, 0.4), st.white, p, bevel=0.04)
     box("cover", (w + 0.02, d * 0.62, 0.06), (0, -d / 2 + d * 0.31, 0.53), st.linen, p, bevel=0.03)
     box("throw", (w + 0.04, 0.35, 0.07), (0, -d / 2 + 0.3, 0.55), st.a1, p, bevel=0.03)
     for sx in (-1, 1):
-        box("pillow", (w / 2 - 0.12, 0.38, 0.14), (sx * w / 4, d / 2 - 0.3, 0.58), st.white, p,
-            rot=(math.radians(-12), 0, 0), bevel=0.06)
-    box("head", (w + 0.1, 0.08, 0.75), (0, d / 2 + 0.03, 0.62), st.fabric, p, bevel=0.03)
+        pillow("pillow", (w / 2 - 0.08, 0.48, 0.2), (sx * w / 4, d / 2 - 0.34, 0.6), st.white, p, rot=(math.radians(14), 0, 0))
+        pillow("pillow", (0.45, 0.45, 0.16), (sx * w / 5, d / 2 - 0.5, 0.72), st.a1, p, rot=(math.radians(58), 0, 0))
+    box("head", (w + 0.1, 0.08, 0.75), (0, d / 2 - 0.045, 0.62), st.fabric, p, bevel=0.03)
     box("artframe", (w * 0.55, 0.025, 0.5), (0, d / 2 - 0.02, 1.5), st.wood, p)
     box("art", (w * 0.55 - 0.08, 0.03, 0.42), (0, d / 2 - 0.025, 1.5), st.a2, p)
 
@@ -610,7 +723,7 @@ def daybed(p, st, w, d, ev):
     box("frame", (w, d, 0.3), (0, 0, 0.15), st.wood, p, bevel=0.01)
     box("mattress", (w - 0.06, d - 0.06, 0.16), (0, 0, 0.38), st.cushion, p, bevel=0.04)
     for sy in (-1, 1):
-        box("pillow", (w - 0.2, 0.3, 0.14), (0, sy * (d / 2 - 0.3), 0.52), st.a2, p, bevel=0.05)
+        pillow("pillow", (w - 0.25, 0.42, 0.18), (0, sy * (d / 2 - 0.3), 0.53), st.a2, p)
 
 
 def rug(p, st, w, d, ev):
@@ -640,6 +753,12 @@ DEFAULT_SIZE = {"chair": (0.45, 0.45), "floor_lamp": (0.4, 0.4), "plant": (0.5, 
 
 # ---------------------------------------------------------------- building
 
+def shown(plan, hide=()):
+    """The plan without the hidden layers, and without walls that have no length."""
+    return dict(plan, walls=[w for w in plan["walls"] if math.dist(w["from"], w["to"]) > 0.001],
+                furniture=[f for f in plan.get("furniture", []) if f.get("layer") not in hide])
+
+
 def build_walls(plan, st, ev):
     H = plan.get("ceiling", 2.6)
     xs = [p[0] for w in plan["walls"] for p in (w["from"], w["to"])]
@@ -668,6 +787,8 @@ def build_walls(plan, st, ev):
             z1 = top if z1 >= H else z1
             c = a + u * ((s0 + s1) / 2)
             box("wall" + str(i), (s1 - s0, t, z1 - z0), (c.x, c.y, (z0 + z1) / 2), material or st.wall, rot=(0, 0, ang))
+            if z0 == 0 and s1 - s0 > 0.05:
+                box("skirting", (s1 - s0, t + 0.024, 0.08 + i * 0.0007), (c.x, c.y, 0.04 + i * 0.00035), st.white, rot=(0, 0, ang))
 
         ops = sorted(w.get("openings", []), key=lambda o: o["at"])
         # Start a hair short and end a hair long, so corner faces never sit on the same plane.
@@ -686,15 +807,39 @@ def build_walls(plan, st, ev):
                     box("wframe", (s1 - s0, t * 0.5, 0.04), (c.x, c.y, z), frame, rot=(0, 0, ang))
                 for s in (s0 + 0.02, s1 - 0.02) + (((s0 + s1) / 2,) if s1 - s0 > 1.2 else ()):
                     p = a + u * s
-                    box("wframe", (0.04, t * 0.5, head - sill), (p.x, p.y, (sill + head) / 2), frame, rot=(0, 0, ang))
+                    box("wframe", (0.04, t * 0.5, head - sill - 0.08), (p.x, p.y, (sill + head) / 2), frame, rot=(0, 0, ang))
                 if w.get("structural"):
-                    windows.append((c, inward, ang, s1 - s0, head - sill, (sill + head) / 2, t))
-            elif o["kind"] == "door" and w.get("structural"):
+                    # Daylight comes in on the side with a room. Going by the middle of the home fails in an L shape.
+                    rooms = [k for k in (1, -1) if room_side(plan, w, o, k)]
+                    way = n * -rooms[0] if len(rooms) == 1 else inward
+                    windows.append((c, way, ang, s1 - s0, head - sill, (sill + head) / 2, t))
+            elif o["kind"] == "door":
                 c = a + u * ((s0 + s1) / 2)
-                box("door", (s1 - s0 - 0.02, 0.045, head - 0.01), (c.x, c.y, head / 2), st.wood_v, rot=(0, 0, ang))
+                for q in (s0 + 0.02, s1 - 0.02):
+                    e = a + u * q
+                    box("frame", (0.04, t + 0.04, head - 0.04), (e.x, e.y, head / 2 - 0.02), st.white, rot=(0, 0, ang))
+                box("frame", (s1 - s0, t + 0.04, 0.04), (c.x, c.y, head - 0.02), st.white, rot=(0, 0, ang))
+                leaf = None if w.get("structural") else door_leaf(plan, w, o)
+                if leaf:  # stands open, from the hinge to its free edge
+                    p, q = (Vector((x, -y)) for x, y in leaf)
+                else:  # shut
+                    p, q = a + u * (s0 + 0.045), a + u * (s1 - 0.045)
+                door(st, p, q, head)
             cur = s1
         piece(cur, L + ext + 0.002, 0, H)
     return windows, H
+
+
+def door(st, hinge, edge, head):
+    """A door leaf with a handle on both faces."""
+    mid, along_ = (hinge + edge) / 2, edge - hinge
+    p = empty("leaf", (mid.x, mid.y, 0), math.atan2(along_.y, along_.x))
+    wide = along_.length
+    box("door", (wide, 0.04, head - 0.05), (0, 0, head / 2 - 0.02), st.wood_v, p, bevel=0.002)
+    x = wide / 2 - 0.07
+    for k in (1, -1):
+        rod("handle", (x, 0, 1.0), (x, k * 0.06, 1.0), 0.009, st.metal, p)
+        rod("handle", (x, k * 0.06, 1.0), (x - 0.12, k * 0.06, 1.0), 0.009, st.metal, p)
 
 
 def build_rooms(plan, st, H, ceiling=True):
@@ -706,21 +851,79 @@ def build_rooms(plan, st, H, ceiling=True):
     }
     for r in plan["rooms"]:
         poly_floor("floor_" + r["name"], r["polygon"], 0.0, floor_mats.get(r.get("floor", "cement"), floor_mats["cement"]))
-    xs = [x for r in plan["rooms"] for x, _ in r["polygon"]]
-    ys = [y for r in plan["rooms"] for _, y in r["polygon"]]
-    pad = 0.3
-    ceiling_pts = [(min(xs) - pad, min(ys) - pad), (max(xs) + pad, min(ys) - pad),
-                   (max(xs) + pad, max(ys) + pad), (min(xs) - pad, max(ys) + pad)]
+    strips = covered(plan)
+    slab("slab", strips, -0.01, floor_mats["cement"])  # closes the gap under doorways
     if ceiling:
-        c = poly_floor("ceiling", ceiling_pts, H, st.ceiling)
+        c = slab("ceiling", strips, H, st.ceiling)
         for f in c.data.polygons:
             f.flip()
 
 
-def build_furniture(plan, st, H, ev, hidden):
+def slab(name, strips, z, material):
+    bm = bmesh.new()
+    for x0, y0, x1, y1 in strips:
+        bm.faces.new([bm.verts.new((x, -y, z)) for x, y in ((x0, y1), (x1, y1), (x1, y0), (x0, y0))])
+    return _link(name, bm, material, (0, 0, 0), (0, 0, 0), None, 0.0, False)
+
+
+def behind(plan, x, y, rot, d):
+    """Openings in the wall behind a piece, in the piece's own space: x from, x to, bottom, top."""
+    out = []
+    for w in plan["walls"]:
+        (ax, ay), (bx, by) = w["from"], w["to"]
+        n = math.hypot(bx - ax, by - ay)
+        for o in w.get("openings", []):
+            ends = []
+            for s in (o["at"], o["at"] + o["width"]):
+                # From the plan, where y runs down, to the piece's space.
+                dx, dy = ax + (bx - ax) * s / n - x, y - ay - (by - ay) * s / n
+                ends.append((dx * math.cos(rot) + dy * math.sin(rot), dy * math.cos(rot) - dx * math.sin(rot)))
+            if all(d / 2 - 0.05 < e[1] < d / 2 + 0.35 for e in ends):
+                x0, x1 = sorted(e[0] for e in ends)
+                out.append((x0, x1, o.get("sill", 0.9) if o["kind"] == "window" else 0.0, o.get("head", 2.1)))
+    return out
+
+
+def wall_near(plan, x, y, slack):
+    """What is at a point: wall for a solid part of a wall, gap for an opening in one, or None."""
+    found = None
+    for w in plan["walls"]:
+        (ax, ay), (bx, by) = w["from"], w["to"]
+        n = math.hypot(bx - ax, by - ay)
+        ux, uy = (bx - ax) / n, (by - ay) / n
+        s, off = (x - ax) * ux + (y - ay) * uy, abs((y - ay) * ux - (x - ax) * uy)
+        half = w.get("thickness", 0.15) / 2
+        if off <= half + slack and -half <= s <= n + half:
+            if any(o["at"] <= s <= o["at"] + o["width"] for o in w.get("openings", [])):
+                found = "gap"
+            else:
+                return "wall"
+    return found
+
+
+def bare_wall(plan, x, y, rot, d, most=3.0):
+    """How far the wall behind a piece runs to each side before an opening, its end or a corner."""
+    def at(a, b):
+        return x + a * math.cos(rot) - b * math.sin(rot), y - a * math.sin(rot) - b * math.cos(rot)
+
+    back = next((d / 2 + b / 100 for b in range(2, 36, 3) if wall_near(plan, *at(0, d / 2 + b / 100), 0.0)), None)
+    if back is None:
+        return -most, most  # it stands free in the room
+    back += 0.03
+    reach = []
+    for side in (-1, 1):
+        a = 0.0
+        while a < most:
+            step = side * (a + 0.02)
+            if wall_near(plan, *at(step, back), 0.03) != "wall" or wall_near(plan, *at(step, d / 2 - 0.1), 0.0) == "wall":
+                break
+            a += 0.02
+        reach.append(side * a)
+    return tuple(reach)
+
+
+def build_furniture(plan, st, H, ev):
     for i, f in enumerate(plan.get("furniture", [])):
-        if f.get("layer") in hidden:
-            continue
         t = f["type"]
         x, y = f["at"]
         w, d = f.get("w"), f.get("d")
@@ -732,8 +935,11 @@ def build_furniture(plan, st, H, ev, hidden):
         elif t == "pendant":
             pendant(p, st, H, ev)
         elif t in ("tv_console", "counter", "wardrobe"):
+            turn = FACING.get(f.get("facing", "S"), 0.0)
+            more = {"tv_console": lambda: {"run": bare_wall(plan, x, y, turn, d)},
+                    "counter": lambda: {"holes": behind(plan, x, y, turn, d)}}.get(t, dict)()
             build = BUILDERS[t]
-            build(p, st, w, d, ev, H=H)
+            build(p, st, w, d, ev, H=H, **more)
         elif t == "dining_table":
             dining_table(p, st, w, d, ev, seats=f.get("seats", 4))
         else:
@@ -754,12 +960,170 @@ def sun_window(windows):
     return max(windows, key=lambda w: w[3] * w[4], default=None)
 
 
-def build_lights(plan, st, windows, H, ev):
+def number(name, value, wanted="a number"):
+    """A site value as a number. None stays None, for a value the plan leaves out."""
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        raise ValueError("The plan's site has " + repr(value) + " for " + name + ". Use " + wanted + ".") from None
+
+
+def read_site(plan):
+    """The plan's site block with the gaps filled in, or None when daylight cannot be worked out.
+
+    Only the direction the top of the plan faces and the latitude have no sensible stand-in.
+    """
+    site = plan.get("site")
+    if not site:
+        return None
+    if not isinstance(site, dict):
+        raise ValueError("The plan's site must be a block of named values, such as top_faces and latitude.")
+    site = {k: number(k, v) if k in ("latitude", "longitude", "utc_hours", "floor") else v for k, v in site.items()}
+    facing = site.get("top_faces")
+    if facing is not None:
+        facing = COMPASS.get(str(facing).strip().upper(), facing)
+        facing = number("top_faces", facing, "degrees from north or one of " + ", ".join(COMPASS))
+    missing = [what for what, v in (("the direction the top of the plan faces", facing), ("the latitude", site.get("latitude"))) if v is None]
+    if missing:
+        print("No real daylight: the plan's site leaves out " + " and ".join(missing) + ". The sun shines through the biggest window instead.")
+        return None
+    lon, utc = site.get("longitude"), site.get("utc_hours")
+    if utc is None:
+        utc = round((lon or 0) / 15)
+    if lon is None:
+        lon = 15 * utc
+    try:
+        day = datetime.date.fromisoformat(site.get("date") or "2026-03-21")
+        clock = datetime.time.fromisoformat(site.get("time") or "10:00")
+    except (TypeError, ValueError):
+        raise ValueError("The plan's site needs a date like 2026-03-21 and a time like 10:00.") from None
+    return {"top_faces": float(facing), "latitude": float(site["latitude"]), "longitude": float(lon), "utc_hours": float(utc),
+            "day": day.timetuple().tm_yday, "clock": clock.hour + clock.minute / 60, "floor": max(1, site.get("floor") or 1)}
+
+
+def sun_position(site):
+    """Height of the sun and its compass bearing, in degrees."""
+    b = math.radians(360 / 365 * (site["day"] - 81))
+    drift = 9.87 * math.sin(2 * b) - 7.53 * math.cos(b) - 1.5 * math.sin(b)  # minutes a sundial runs ahead
+    solar = site["clock"] + (4 * (site["longitude"] - 15 * site["utc_hours"]) + drift) / 60
+    tilt, lat, turn = math.radians(23.45 * math.sin(b)), math.radians(site["latitude"]), math.radians(15 * (solar - 12))
+    up = math.asin(math.sin(lat) * math.sin(tilt) + math.cos(lat) * math.cos(tilt) * math.cos(turn))
+    bearing = math.atan2(-math.sin(turn) * math.cos(tilt), math.cos(lat) * math.sin(tilt) - math.sin(lat) * math.cos(tilt) * math.cos(turn))
+    return math.degrees(up), math.degrees(bearing) % 360
+
+
+def new_world():
+    """A fresh background for the scene. Returns its nodes, which Blender 4 only makes when asked."""
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     if world.node_tree is None:
         world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
+    return world.node_tree
+
+
+def daylight(plan, windows, H, site):
+    """Light the home with a real sky and sun for its place, date and time.
+
+    A room with no window of its own gets its ceiling light switched on.
+    """
+    up, bearing = sun_position(site)
+    if up < 1:
+        raise ValueError("The sun is down at the date and time in the plan's site. Pick another time, or render an evening picture.")
+    nt = new_world()
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    for kind in ("MULTIPLE_SCATTERING", "NISHITA"):  # the newer name first, then the one in Blender 4
+        try:
+            sky.sky_type = kind
+            break
+        except TypeError:
+            continue
+    sky.sun_elevation = math.radians(up)
+    sky.sun_rotation = math.radians(bearing - site["top_faces"])
+    balance = nt.nodes.new("ShaderNodeVectorMath")
+    balance.name = "balance"
+    balance.operation = "MULTIPLY"
+    balance.inputs[1].default_value = (1, 1, 1)
+    nt.links.new(sky.outputs[0], balance.inputs[0])
+    nt.links.new(balance.outputs[0], nt.nodes.get("Background").inputs["Color"])
+    for k, (c, inward, ang, ww, wh, zc, t) in enumerate(windows):
+        # A portal gives no light. It tells Cycles where the sky comes in, so pictures are less noisy.
+        loc = c - inward * (t / 2 + 0.03)
+        portal = area_light("portal" + str(k), (loc.x, loc.y, zc), (math.pi / 2, 0, math.atan2(-inward.x, inward.y)), ww, wh, 1.0)
+        portal.data.cycles.is_portal = True
+    lit = [c + inward * (t / 2 + 0.2) for c, inward, ang, ww, wh, zc, t in windows]
+    for room in plan["rooms"]:
+        if not any(inside_room(room["polygon"], p.x, -p.y) for p in lit):
+            ceiling_fill(room, H, FILL_DAY, (1.0, 0.97, 0.92))
+    outside(plan, -3.0 * (site["floor"] - 1) - 0.2)
+
+
+def outside(plan, ground):
+    """A plain made-up view: ground and a few buildings well away from the home."""
+    ends = [p for r in plan["rooms"] for p in r["polygon"]]
+    x0, x1 = min(p[0] for p in ends), max(p[0] for p in ends)
+    y0, y1 = min(p[1] for p in ends), max(p[1] for p in ends)
+    cx, cy = (x0 + x1) / 2, -(y0 + y1) / 2
+    rx, ry = (x1 - x0) / 2, (y1 - y0) / 2
+    box("ground", (9000, 9000, 0.1), (cx, cy, ground - 0.05), mat("plain", hx("8a887c"), 0.95))
+    paint, band = mat("plain", hx("d9d3c7"), 0.9), mat("plain", hx("6f7f8a"), 0.3)
+    for dx, dy, w, d, h in ((-35, ry + 90, 70, 14, 30), (55, ry + 115, 50, 14, 38), (rx + 110, -16, 14, 80, 32),
+                            (-rx - 100, 25, 14, 60, 34), (-10, -ry - 85, 80, 14, 28)):
+        parts = [box("block", (w, d, h), (cx + dx, cy + dy, ground + h / 2), paint)]
+        parts += [box("band", (w + 0.2, d + 0.2, 1.2), (cx + dx, cy + dy, ground + n * 3 + 1.9), band) for n in range(h // 3)]
+        for part in parts:
+            part.visible_shadow = False  # made-up buildings must not take away real sun
+
+
+def meter(scene):
+    """Set exposure and white balance the way a camera does, from a tiny first picture."""
+    r = scene.render
+    keep = (r.resolution_x, r.resolution_y, scene.cycles.samples, r.filepath, r.use_file_extension)
+    depth = r.image_settings.color_depth
+    balance = scene.world.node_tree.nodes["balance"]
+    balance.inputs[1].default_value = (1, 1, 1)
+    with tempfile.TemporaryDirectory() as folder:
+        r.resolution_x, r.resolution_y, scene.cycles.samples = 96, 64, 64
+        r.filepath, r.use_file_extension = str(Path(folder) / "meter"), False
+        r.image_settings.file_format = "OPEN_EXR"
+        bpy.ops.render.render(write_still=True)
+        picture = bpy.data.images.load(r.filepath)
+        px = list(picture.pixels)
+        bpy.data.images.remove(picture)
+    r.image_settings.file_format = "PNG"
+    r.image_settings.color_depth = depth  # the first picture is stored in more detail, the real one need not be
+    r.resolution_x, r.resolution_y, scene.cycles.samples, r.filepath, r.use_file_extension = keep
+    gain, scene.view_settings.exposure = expose([px[i:i + 3] for i in range(0, len(px), 4)])
+    balance.inputs[1].default_value = gain
+
+
+def expose(pixels, want=BRIGHT, share=0.5):
+    """White balance gains and exposure in stops for a picture given as linear colours.
+
+    The darkest twentieth and the brightest part, mostly windows, do not count.
+    Only a share of a colour cast is taken out, so a warm room stays warm.
+    """
+    def light(p):
+        return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+
+    ranked = sorted(pixels, key=light)
+    ranked = ranked[len(ranked) // 20: max(len(ranked) * 17 // 20, len(ranked) // 20 + 1)]
+    mean = [sum(p[k] for p in ranked) / len(ranked) + 1e-6 for k in range(3)]
+    gain = tuple((light(mean) / m) ** share for m in mean)
+    level = math.exp(sum(math.log(max(light([v * g for v, g in zip(p, gain)]), 1e-6)) for p in ranked) / len(ranked))
+    return gain, math.log2(want / level)
+
+
+def ceiling_fill(room, H, watts, color):
+    xs = [x for x, _ in room["polygon"]]
+    ys = [y for _, y in room["polygon"]]
+    sx, sy = max(xs) - min(xs), max(ys) - min(ys)
+    area_light("fill_" + room["name"], ((min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, H - 0.02),
+               (0, 0, 0), sx * 0.6, sy * 0.6, watts * sx * sy, color)
+
+
+def build_lights(plan, st, windows, H, ev, site=None):
+    """The studio light: a lamp in each window and a soft fill. With a site, the sun stands where it really would."""
+    bg = new_world().nodes.get("Background")
     bg.inputs["Color"].default_value = hx("0b1020") if ev else hx("dfe8f2")
     bg.inputs["Strength"].default_value = 0.4 if ev else 1.0
     if not ev:
@@ -772,6 +1136,9 @@ def build_lights(plan, st, windows, H, ev):
         big = sun_window(windows)
         turn = sun_turn(big[1].x, big[1].y) if big else math.radians(28)
         so.rotation_euler = (math.radians(-48), 0, turn)
+        if site:
+            up, bearing = sun_position(site)
+            so.rotation_euler = (math.radians(max(up, 10) - 90), 0, math.radians(site["top_faces"] - bearing))
     for k, (c, inward, ang, ww, wh, zc, t) in enumerate(windows):
         if ev:
             continue
@@ -779,13 +1146,7 @@ def build_lights(plan, st, windows, H, ev):
         rot_z = math.atan2(-inward.x, inward.y)
         area_light("window" + str(k), (loc.x, loc.y, zc), (math.pi / 2, 0, rot_z), ww, wh, WINDOW_W * ww * wh, (0.95, 0.97, 1.0))
     for r in plan["rooms"]:
-        xs = [x for x, _ in r["polygon"]]
-        ys = [y for _, y in r["polygon"]]
-        sx, sy = max(xs) - min(xs), max(ys) - min(ys)
-        e = (FILL_DAY if not ev else FILL_EVENING) * sx * sy
-        col = (1.0, 0.97, 0.92) if not ev else WARM
-        area_light("fill_" + r["name"], ((min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, H - 0.02),
-                   (0, 0, 0), sx * 0.6, sy * 0.6, e, col)
+        ceiling_fill(r, H, FILL_EVENING if ev else FILL_DAY, WARM if ev else (1.0, 0.97, 0.92))
 
 
 def file_word(text, index=0, taken=()):
@@ -803,7 +1164,9 @@ def file_word(text, index=0, taken=()):
 
 
 NOT_SOLID = {"rug", "pillows", "pendant", "ceiling_fan"}
-TALL = {"wardrobe", "floor_lamp", "plant"}
+TALL = {"wardrobe", "floor_lamp", "plant", "door_leaf"}
+HALLS = ("hall", "corridor", "passage", "landing", "foyer", "entry", "entrance")
+WIDE_DOOR = 1.2  # metres, a door wider than this has no single leaf that swings
 CAMERA_GAP = 0.1  # metres kept between the camera and any piece
 VIEW_GAP = 0.3  # metres kept between the first steps of the view and a tall piece
 VIEW_STEPS = (0.0, 0.5, 1.0, 1.5)  # metres along the view that must be clear
@@ -816,6 +1179,108 @@ def inside_room(polygon, x, y):
         if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
             hit = not hit
     return hit
+
+
+def room_side(plan, wall, opening, side):
+    """Name of the room on one side of an opening. side is 1 or -1, for the two sides of the wall."""
+    (ax, ay), (bx, by) = wall["from"], wall["to"]
+    n = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / n, (by - ay) / n
+    s, off = opening["at"] + opening["width"] / 2, side * (wall.get("thickness", 0.15) / 2 + 0.2)
+    x, y = ax + ux * s - uy * off, ay + uy * s + ux * off
+    return next((r["name"] for r in plan["rooms"] if inside_room(r["polygon"], x, y)), None)
+
+
+def is_hall(name):
+    words = "".join(c if c.isalnum() else " " for c in name.lower()).split()
+    return any(word.startswith(HALLS) for word in words)
+
+
+def door_leaf(plan, wall, o):
+    """Where an inner door stands when open, as its hinge and its free edge on the plan.
+
+    The plan's opens_into and hinge decide when given. Otherwise the door opens
+    into a room rather than a hall, on the side where it rests nearest a wall.
+    A door that would hit furniture or a wall either way gives None, and is
+    drawn shut. So is a wide one, which slides or has two leaves.
+    """
+    if o["width"] > WIDE_DOOR:
+        return None
+    (ax, ay), (bx, by) = wall["from"], wall["to"]
+    n = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / n, (by - ay) / n
+    half, wide = wall.get("thickness", 0.15) / 2 + 0.02, o["width"] - 0.09
+    solid = [footprint(f) for f in plan.get("furniture", []) if f["type"] not in NOT_SOLID]
+    cams = [c["from"] for c in plan.get("cameras", [])]
+    found = []
+    for side in (1, -1):
+        room = room_side(plan, wall, o, side)
+        if room is None or o.get("opens_into", room) != room:
+            continue
+        for hinge in ("start", "end"):
+            if o.get("hinge") in ("start", "end") and o["hinge"] != hinge:
+                continue
+            s, way = (o["at"] + 0.065, 1) if hinge == "start" else (o["at"] + o["width"] - 0.065, -1)
+            px, py = ax + ux * s - uy * side * half, ay + uy * s + ux * side * half
+
+            def swept(turn, r):
+                c, k = math.cos(math.radians(turn)) * way * r, math.sin(math.radians(turn)) * side * r
+                return px + ux * c - uy * k, py + uy * c + ux * k
+
+            path = [swept(turn, wide * k / 20) for turn in range(5, 91, 5) for k in range(1, 21)]
+            if any(x0 < x < x1 and y0 < y < y1 for x, y in path for x0, y0, x1, y1 in solid):
+                continue
+            if any(wall_near({"walls": [v]}, x, y, -0.3 * v.get("thickness", 0.15)) == "wall"
+                   for v in plan["walls"] if v is not wall for x, y in path):
+                continue
+            edge, mid = swept(90, wide), swept(90, wide / 2)
+            if any(math.hypot(c[0] - x, c[1] - y) < 0.3 for c in cams for x, y in (swept(90, wide * k / 6) for k in range(7))):
+                continue
+            hall = is_hall(room)
+            rest = min((wall_gap(v, *mid) for v in plan["walls"] if v is not wall), default=9.0)
+            found.append(((hall, round(rest, 2)), ((px, py), edge)))
+    return min(found)[1] if found else None
+
+
+def wall_gap(wall, x, y):
+    """Distance from a point to the centre line of a wall."""
+    (ax, ay), (bx, by) = wall["from"], wall["to"]
+    dx, dy = bx - ax, by - ay
+    k = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) or 1.0)))
+    return math.hypot(x - ax - dx * k, y - ay - dy * k)
+
+
+def covered(plan, step=0.1):
+    """The home seen from above as strips (x0, y0, x1, y1), leaving out any notch around it.
+
+    It walks in from outside until it meets a wall. When the walls do not
+    close, the room outlines decide.
+    """
+    ends = [p for w in plan["walls"] for p in (w["from"], w["to"])] + [p for r in plan["rooms"] for p in r["polygon"]]
+    x0, y0 = min(p[0] for p in ends) - 3 * step, min(p[1] for p in ends) - 3 * step
+    across = int((max(p[0] for p in ends) - x0) / step) + 4
+    down = int((max(p[1] for p in ends) - y0) / step) + 4
+    wall = {(i, j) for i in range(across) for j in range(down)
+            if any(wall_gap(w, x0 + (i + 0.5) * step, y0 + (j + 0.5) * step) < step * 0.75 for w in plan["walls"])}
+    outside, queue = {(0, 0)}, [(0, 0)]
+    while queue:
+        i, j = queue.pop()
+        for q in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if 0 <= q[0] < across and 0 <= q[1] < down and q not in outside and q not in wall:
+                outside.add(q)
+                queue.append(q)
+    strips = []
+    for j in range(down):
+        start = None
+        for i in range(across + 1):
+            x, y = x0 + (i + 0.5) * step, y0 + (j + 0.5) * step
+            under = i < across and ((i, j) not in outside or any(inside_room(r["polygon"], x, y) for r in plan["rooms"]))
+            if under and start is None:
+                start = i
+            elif not under and start is not None:
+                strips.append((x0 + start * step, y0 + j * step, x0 + i * step, y0 + (j + 1) * step))
+                start = None
+    return strips
 
 
 def footprint(f):
@@ -883,8 +1348,16 @@ def touches(polygon, piece):
 
 def auto_cameras(plan):
     cams = []
+    leaves = []
+    for w in plan.get("walls", []):
+        for o in w.get("openings", []):
+            leaf = door_leaf(plan, w, o) if o["kind"] == "door" and not w.get("structural") else None
+            if leaf:
+                (ax, ay), (bx, by) = leaf
+                leaves.append({"type": "door_leaf", "at": [(ax + bx) / 2, (ay + by) / 2],
+                               "w": abs(ax - bx) + 0.1, "d": abs(ay - by) + 0.1})
     for r in plan["rooms"]:
-        here = [f for f in plan.get("furniture", []) if touches(r["polygon"], f)]
+        here = [f for f in plan.get("furniture", []) + leaves if touches(r["polygon"], f)]
         (fx, fy), (lx, ly) = camera_spot(r["polygon"], here)
         cams.append({"name": file_word(r["name"], len(cams), [c["name"] for c in cams]),
                      "from": [fx, fy, 1.5], "look": [lx, ly, 0.9], "lens": 18})
@@ -919,12 +1392,18 @@ def set_camera(c):
     cam = bpy.data.cameras.new(c["name"])
     cam.lens = c.get("lens", 20)
     cam.clip_start = 0.05
+    cam.clip_end = 9000
     ob = bpy.data.objects.new(c["name"], cam)
     COLL.objects.link(ob)
     fx, fy, fz = c["from"]
     lx, ly, lz = c["look"]
     ob.location = (fx, -fy, fz)
-    ob.rotation_euler = (Vector((lx, -ly, lz)) - Vector((fx, -fy, fz))).to_track_quat("-Z", "Y").to_euler()
+    run, drop = math.hypot(lx - fx, ly - fy), lz - fz
+    if abs(drop) <= 0.35 * run:
+        # Stay level and shift the lens, as architects' photographers do, so walls stand upright.
+        cam.shift_y = drop / run * cam.lens / cam.sensor_width
+        drop = 0.0
+    ob.rotation_euler = Vector((lx - fx, fy - ly, drop)).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = ob
     return ob
 
@@ -949,9 +1428,7 @@ def flat_lay(st):
     so = bpy.data.objects.new("sun", sun)
     COLL.objects.link(so)
     so.rotation_euler = (math.radians(25), math.radians(-20), 0)
-    world = bpy.data.worlds.new("World")
-    bpy.context.scene.world = world
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+    new_world().nodes.get("Background").inputs["Strength"].default_value = 0.6
     cam = bpy.data.cameras.new("flat")
     cam.type = "ORTHO"
     cam.ortho_scale = 2.05
@@ -964,6 +1441,7 @@ def flat_lay(st):
 def reset():
     global COLL
     _MATS.clear()
+    _WOOD.clear()
     for coll in (bpy.data.objects, bpy.data.meshes, bpy.data.lights, bpy.data.cameras,
                  bpy.data.materials, bpy.data.worlds):
         for item in list(coll):
@@ -1008,11 +1486,13 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
     """Build the scene and render it. Returns the paths of the pictures written."""
     if isinstance(size, str) or isinstance(hide, str):
         raise TypeError("size must be two numbers and hide a list of layer names, not text")
-    plan_data = json.loads(Path(plan).read_text(encoding="utf-8"))
+    plan_data = shown(json.loads(Path(plan).read_text(encoding="utf-8")), hide)
     presets = json.loads(Path(styles or DEFAULT_STYLES).read_text(encoding="utf-8"))
     if style not in presets:
         raise ValueError("Unknown style " + repr(style) + ". Pick one of: " + ", ".join(presets))
     ev = bool(evening)
+    site = None if ev or flat else read_site(plan_data)
+    real = bool(site) and not overview
     scene = reset()
     st = Style(presets[style])
     configure_render(scene, (int(size[0]), int(size[1])), samples)
@@ -1027,8 +1507,11 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
     else:
         windows, H = build_walls(plan_data, st, ev)
         build_rooms(plan_data, st, H, ceiling=not overview)
-        build_furniture(plan_data, st, H, ev, set(hide))
-        build_lights(plan_data, st, windows, H, ev)
+        build_furniture(plan_data, st, H, ev)
+        if real:
+            daylight(plan_data, windows, H, site)
+        else:
+            build_lights(plan_data, st, windows, H, ev, site)
         cams = plan_data.get("cameras") or auto_cameras(plan_data)
         if overview:
             cams = [overview_camera(plan_data)]
@@ -1045,6 +1528,9 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
         stem = str(out_dir / (style + "-" + taken[-1] + ("-evening" if ev else "")))
         scene.render.filepath = stem
         scene.render.use_file_extension = True
+        if real:
+            meter(scene)
+            scene.view_settings.exposure += exposure
         bpy.ops.render.render(write_still=True)
         written.append(stem + scene.render.file_extension)
     if save_blend:

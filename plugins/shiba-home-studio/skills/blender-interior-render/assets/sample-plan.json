@@ -141,7 +141,9 @@
           "kind": "door",
           "at": 0.35,
           "width": 0.9,
-          "head": 2.1
+          "head": 2.1,
+          "opens_into": "Main bedroom",
+          "hinge": "start"
         }
       ]
     },
@@ -421,19 +423,19 @@
     {
       "type": "island",
       "at": [
-        1.9,
-        5.85
+        2.2,
+        5.42
       ],
-      "w": 2.0,
-      "d": 0.9,
+      "w": 1.8,
+      "d": 0.8,
       "facing": "N",
       "room": "Kitchen and dining"
     },
     {
       "type": "dining_table",
       "at": [
-        4.6,
-        5.9
+        4.8,
+        6.0
       ],
       "w": 1.6,
       "d": 0.9,
@@ -444,8 +446,8 @@
     {
       "type": "pendant",
       "at": [
-        4.6,
-        5.9
+        4.8,
+        6.0
       ],
       "room": "Kitchen and dining"
     },
@@ -472,9 +474,9 @@
       "type": "wardrobe",
       "at": [
         6.58,
-        1.6
+        1.25
       ],
-      "w": 2.4,
+      "w": 2.0,
       "d": 0.6,
       "facing": "E",
       "room": "Main bedroom"
@@ -588,5 +590,14 @@
       ],
       "lens": 16
     }
-  ]
+  ],
+  "site": {
+    "top_faces": "S",
+    "latitude": 40.4,
+    "longitude": -3.7,
+    "utc_hours": 1,
+    "date": "2026-03-21",
+    "time": "11:00",
+    "floor": 5
+  }
 }

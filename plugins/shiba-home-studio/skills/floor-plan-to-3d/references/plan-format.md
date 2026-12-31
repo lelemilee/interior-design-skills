@@ -10,7 +10,8 @@ All lengths are in metres. The origin is where the centre lines of the top and l
   "walls": [ ... ],
   "rooms": [ ... ],
   "furniture": [ ... ],
-  "cameras": [ ... ]
+  "cameras": [ ... ],
+  "site": { ... }
 }
 ```
 
@@ -34,6 +35,8 @@ Opening fields:
 | `width` | opening width |
 | `sill` | windows only: height of the bottom edge (default 0.9) |
 | `head` | height of the top edge (default 2.1) |
+| `opens_into` | doors only, optional: name of the room the door swings into. Without it the tools pick a side that is free |
+| `hinge` | doors only, optional: `start` or `end`, the end of the door that holds the hinges, counted along the wall like `at` |
 
 Walls may overlap at corners; the tools extend each wall by half its thickness so corners close.
 
@@ -76,3 +79,17 @@ Used by `blender-interior-render`. If there are none, it makes one per room, in 
 | `lens` | focal length in mm. 16 to 20 shows a whole room |
 
 Good cameras stand in a corner or doorway and look across the room diagonally, with a window to one side.
+
+## site
+
+Optional, used by `blender-interior-render`. It says where the home is, so daytime pictures get the sun and sky it would really have. Ask the person instead of guessing. A nearby city is close enough for the place.
+
+| Field | Meaning |
+|---|---|
+| `top_faces` | compass direction that the top of the plan points to: `N`, `NE`, `E` and so on, or degrees clockwise from north. Look for a north arrow on the drawing |
+| `latitude`, `longitude` | the place, in degrees. South and west are negative |
+| `utc_hours` | how many hours the local clock is ahead of UTC on that date |
+| `date`, `time` | the moment to show, like `2026-06-21` and `16:30`. Defaults: 21 March and 10:00 |
+| `floor` | storey the home is on, 1 for the ground floor (default 1). It only sets how far down the ground outside is |
+
+`top_faces` and `latitude` are needed. Without them the pictures use the plain studio light.
