@@ -1,6 +1,6 @@
 # `layout_check.py`
 
-Save the code block below as `layout_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 433 lines long. It reads a plan JSON and lists what would not work in a real home. It needs only Python.
+Save the code block below as `layout_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 498 lines long. It reads a plan JSON and lists what would not work in a real home. It needs only Python.
 
 ```python
 """Check a plan JSON for things that would not work in a real home.
@@ -27,7 +27,8 @@ LIGHT = {"plant", "floor_lamp"}  # easy to move by hand
 DEFAULT_SIZE = {"chair": (0.45, 0.45), "floor_lamp": (0.4, 0.4), "plant": (0.5, 0.5)}
 TURN = {"S": (0, 1), "N": (0, -1), "E": (1, 0), "W": (-1, 0)}  # where the front points
 HINGES = ("start", "end")  # the end of the door nearest the start of its wall, or the other
-HALLS = ("hall", "corridor", "passage", "landing", "foyer", "entr")
+HALLS = ("hall", "corridor", "passage", "landing", "foyer", "entry", "entrance")
+WIDE_DOOR = 1.2  # metres, a door wider than this has two leaves
 
 COOKING = 1.07  # metres to stand and cook in front of a counter
 WALKWAY = 0.90
@@ -36,6 +37,9 @@ WARDROBE = 0.90
 BEDSIDE = 0.60
 SINGLE = 1.2  # a bed up to this wide needs only one free side
 CHAIR = 0.75  # to pull a chair out and sit down
+JOINED = 0.15  # a piece this close in front of a counter is built onto it
+END = 0.35  # and it is at the end when no more than this is left beyond it
+STAND = 0.90  # counter to keep free beside it
 WARDROBE_TOP = 2.35
 STEP = 0.1  # metres between the points tried on a walk through the home
 
@@ -49,14 +53,19 @@ def size(f):
     return (w, d) if w and d else DEFAULT_SIZE.get(f["type"], (0.6, 0.6))
 
 
+def front(f):
+    """Which way a piece faces on the plan. Anything but S, N, E or W counts as S, as in the renders."""
+    return TURN.get(f.get("facing"), TURN["S"])
+
+
 def to_plan(f, a, b):
     """A point given from the piece's centre (a to its side, b to its front) on the plan."""
-    fx, fy = TURN[f.get("facing", "S")]
+    fx, fy = front(f)
     return f["at"][0] + a * fy + b * fx, f["at"][1] - a * fx + b * fy
 
 
 def from_plan(f, x, y):
-    fx, fy = TURN[f.get("facing", "S")]
+    fx, fy = front(f)
     dx, dy = x - f["at"][0], y - f["at"][1]
     return dx * fy - dy * fx, dx * fx + dy * fy
 
@@ -142,12 +151,19 @@ def inside(polygon, x, y):
 
 # ---------------------------------------------------------------- the home
 
+def room_number(plan, x, y):
+    """Place in the plan's list of the room at a point. Two rooms may share a name, never a number."""
+    return next((i for i, r in enumerate(plan["rooms"]) if inside(r["polygon"], x, y)), None)
+
+
 def room_at(plan, x, y):
-    return next((r["name"] for r in plan["rooms"] if inside(r["polygon"], x, y)), None)
+    i = room_number(plan, x, y)
+    return None if i is None else plan["rooms"][i]["name"]
 
 
 def is_hall(name):
-    return any(h in name.lower() for h in HALLS)
+    words = "".join(c if c.isalnum() else " " for c in name.lower()).split()
+    return any(word.startswith(HALLS) for word in words)
 
 
 def walls_and_openings(plan):
@@ -156,6 +172,8 @@ def walls_and_openings(plan):
     for w in plan["walls"]:
         (ax, ay), (bx, by) = w["from"], w["to"]
         long = math.hypot(bx - ax, by - ay)
+        if long < 0.001:
+            continue  # a wall with no length, left over from tracing
         ux, uy = (bx - ax) / long, (by - ay) / long
         half = w.get("thickness", 0.15) / 2
 
@@ -181,39 +199,47 @@ def walls_and_openings(plan):
     return solid, holes
 
 
-def swing(hole, hinge, side):
+def swing(hole, hinge, side, share=1.0):
     """Points the edge and face of a door pass as it opens to a right angle.
 
     hinge is a place in HINGES. side is 1 or -1, for the two sides of the wall.
+    share is the part of the doorway that this leaf fills.
     """
     (px, py), (qx, qy) = hole["ends"][hinge], hole["ends"][1 - hinge]
     wide = math.dist((px, py), (qx, qy))
     ux, uy = (qx - px) / wide, (qy - py) / wide
     nx, ny = hole["off"][0] * side, hole["off"][1] * side
-    px, py = px + nx * hole["half"], py + ny * hole["half"]
-    reach = wide - 0.04
+    frame = 0.05
+    px, py = px + ux * frame + nx * hole["half"], py + uy * frame + ny * hole["half"]
+    reach = wide * share - 2 * frame * share
     for turn in range(5, 91, 5):
         c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        for k in range(2, 11):
-            r = reach * k / 10
+        for k in range(4, 21):
+            r = reach * k / 20
             yield px + (ux * c + nx * s) * r, py + (uy * c + ny * s) * r
 
 
 def ways_to_open(hole, pieces, walls):
-    """Every way the plan lets a door open: (room, hinge, side, what it hits)."""
+    """Every way the plan lets a door open: (room, what it hits). A wide door opens both its leaves."""
     o = hole["is"]
+    wide = o["width"] > WIDE_DOOR
     for side, room in hole["sides"].items():
         if room is None or o.get("opens_into", room) != room:
             continue
         for hinge in (0, 1):
-            if o.get("hinge") in HINGES and o["hinge"] != HINGES[hinge]:
+            if wide:
+                if hinge:
+                    continue
+                points = [p for leaf in (0, 1) for p in swing(hole, leaf, side, 0.5)]
+            elif o.get("hinge") in HINGES and o["hinge"] != HINGES[hinge]:
                 continue
-            points = list(swing(hole, hinge, side))
+            else:
+                points = list(swing(hole, hinge, side))
             hits = {called(f) for f, shape in pieces if any(away(shape, x, y) == 0 for x, y in points)}
             # A wall that the hinge side leans on is fine, one in the way of the door is not.
-            if any(depth_at(w, x, y) > 0.06 for w in walls for x, y in points):
+            if any(depth_at(w, x, y) > min(0.06, 0.3 * math.dist(w[1], w[2])) for w in walls for x, y in points):
                 hits.add("wall")
-            yield room, hinge, side, sorted(hits)
+            yield room, sorted(hits)
 
 
 def depth_at(shape, x, y):
@@ -277,21 +303,28 @@ def check(plan, hide=()):
         if not ways:
             say("not checked", "door", "home", "A door (" + wide + ") does not touch the room it should open into, so its swing was not checked.", at)
             continue
-        free = [w for w in ways if not w[3]]
+        free = [w for w in ways if not w[1]]
         if not free:
-            room, hinge, side, hits = min(ways, key=lambda w: (is_hall(w[0]), len(w[3])))
+            room, hits = min(ways, key=lambda w: (is_hall(w[0]), len(w[1])))
             say("problem", "door", room, "The door (" + wide + ") hits the " + " and the ".join(hits) + " when it opens into the "
                 + room.lower() + ".", at)
-        elif "opens_into" not in hole["is"] and all(is_hall(w[0]) for w in free) and not all(is_hall(w[0]) for w in ways):
-            room, hinge, side, hits = min((w for w in ways if not is_hall(w[0])), key=lambda w: len(w[3]))
+            continue
+        # A tiny store's door may well open out into the hall. A room's should not have to because of its furniture.
+        inward = [w for w in ways if not is_hall(w[0]) and w[1] != ["wall"]]
+        if "opens_into" not in hole["is"] and inward and all(is_hall(w[0]) for w in free):
+            room, hits = min(inward, key=lambda w: len(w[1]))
             say("problem", "door", room, "The door (" + wide + ") hits the " + " and the ".join(hits) + " whichever side it is hung on, "
                 "so it could only open out into the " + free[0][0].lower() + ".", at)
 
     # Space to stand in front of a piece or beside it.
-    def room_beside(f, a0, a1, start, way, need, skip=()):
-        """Free metres from a side of the piece. way is 0, 1 for its sides or front, then plus or minus."""
+    def room_beside(f, a0, a1, start, way, need, skip=(), joins=False):
+        """Free metres from a side of the piece. way is 0, 1 for its sides or front, then plus or minus.
+
+        With joins, a piece built onto one end, like a peninsula or a fridge in
+        the corner, does not count as long as there is room to stand beside it.
+        """
         axis, sign = way
-        got, what = need, ""
+        near = []
         for shape, g in [(s, g) for g, s in full] + [(w, None) for w in walls]:
             if g is not None and (g is f or g["type"] in LIGHT or g["type"] in skip or rivals(f, g)):
                 continue
@@ -300,12 +333,28 @@ def check(plan, hide=()):
             local = [from_plan(f, x, y) for x, y in shape]
             if sign < 0:
                 local = [(-a, b) if axis == 0 else (a, -b) for a, b in local]
-            local = cut(cut(local, 1 - axis, a0 + 0.05, True), 1 - axis, a1 - 0.05, False) if local else []
-            local = cut(cut(local, axis, start + 0.005, True), axis, start + need, False) if local else []
-            if len(local) > 2:
-                reach = min(p[axis] for p in local) - start
-                if reach < got - 0.005:
-                    got, what = max(0.0, reach), called(g) if g is not None else "wall"
+            near.append((local, called(g) if g is not None else "wall"))
+
+        def closest(local, a0, a1):
+            """The part of a shape that is in the way between a0 and a1."""
+            for limit, along, above in ((a0 + 0.05, 1 - axis, True), (a1 - 0.05, 1 - axis, False),
+                                        (start + 0.005, axis, True), (start + need, axis, False)):
+                local = cut(local, along, limit, above) if local else []
+            return local if len(local) > 2 else []
+
+        for local, _ in near * joins:
+            part = closest(local, a0, a1)
+            if part and min(p[axis] for p in part) - start < JOINED:
+                lo, hi = min(p[1 - axis] for p in part), max(p[1 - axis] for p in part)
+                if lo - a0 < END and a1 - hi >= STAND:
+                    a0 = hi
+                elif a1 - hi < END and lo - a0 >= STAND:
+                    a1 = lo
+        got, what = need, ""
+        for local, name in near:
+            part = closest(local, a0, a1)
+            if part and min(p[axis] for p in part) - start < got - 0.005:
+                got, what = max(0.0, min(p[axis] for p in part) - start), name
         return got, what
 
     def judge(f, free, need, why, at):
@@ -321,7 +370,7 @@ def check(plan, hide=()):
         if kind in ("counter", "wardrobe", "desk"):
             need, why, skip = {"counter": (COOKING, "to stand and cook", ()), "wardrobe": (WARDROBE, "to open it", ()),
                                "desk": (CHAIR, "for the chair", ("chair",))}[kind]
-            free = room_beside(f, -w / 2, w / 2, d / 2, (1, 1), need, skip)
+            free = room_beside(f, -w / 2, w / 2, d / 2, (1, 1), need, skip, joins=kind == "counter")
             judge(f, free, need, why, to_plan(f, 0, d / 2 + free[0] / 2))
         elif kind == "dining_table":
             for s in (-1, 1):
@@ -354,20 +403,27 @@ def check(plan, hide=()):
 
 def same_line(f, g):
     """True for two pieces that face the same or opposite ways."""
-    return (f.get("facing", "S") in "NS") == (g.get("facing", "S") in "NS")
+    return (front(f)[0] == 0) == (front(g)[0] == 0)
 
 
-def front_door(holes):
-    """The door between a room and the outside, an outer wall's first."""
+def front_doors(holes):
+    """Every door that could be the front door: from a room to the outside, in an outer wall if there is one."""
     outside = [h for h in holes if h["is"]["kind"] == "door" and list(h["sides"].values()).count(None) == 1]
-    return next((h for h in sorted(outside, key=lambda h: not h["outer"])), None)
+    return [h for h in outside if h["outer"]] or outside
 
 
 def walk(plan, walls, holes, shapes):
-    """The widest way from the front door to each room, and where it is narrowest."""
-    front = front_door(holes)
-    if front is None:
+    """The widest way from the front door to each room, and where it is narrowest.
+
+    A plan does not say which outer door is the front door. A garden or balcony
+    door is one too, so each is tried and the one with the best result counts.
+    """
+    fronts = front_doors(holes)
+    if not fronts:
         return [("not checked", "home", "No front door is drawn in an outer wall, so walking routes were not checked.", (0, 0))]
+    # Nobody walks out of one outer door and in through another to reach a room.
+    walls = walls + [h["shape"] for h in holes if h["outer"] and h["is"]["kind"] != "window"
+                     and list(h["sides"].values()).count(None) == 1]
     xs = [x for r in plan["rooms"] for x, _ in r["polygon"]]
     ys = [y for r in plan["rooms"] for _, y in r["polygon"]]
     x0, y0 = min(xs), min(ys)
@@ -398,12 +454,21 @@ def walk(plan, walls, holes, shapes):
                 # A door frame is narrower than a walkway on purpose, so it does not count.
                 near = any(away(g[4], x, y) < 0.45 for g, _ in gates)
                 wall = max(wall, WALKWAY / 2) if near else wall
-            known[spot] = (2 * min(wall, thing) if wall and thing else 0.0, room_at(plan, x, y))
+            known[spot] = (2 * min(wall, thing) if wall and thing else 0.0, room_number(plan, x, y))
         return known[spot]
 
+    def score(found):
+        return [sum(f[0] == level for f in found) for level in ("problem", "tight")]
+
+    return min((routes(plan, front, width, x0, y0, across, down) for front in fronts), key=score)
+
+
+def routes(plan, front, width, x0, y0, across, down):
+    """What is wrong with the ways in from one front door."""
     fx, fy = middle(front["shape"])
     start = min(((i, j) for i in range(across) for j in range(down)
-                 if math.hypot(x0 + i * STEP - fx, y0 + j * STEP - fy) < front["half"] + 0.45 and width((i, j))[1]),
+                 if math.hypot(x0 + i * STEP - fx, y0 + j * STEP - fy) < front["half"] + 0.45
+                 and width((i, j))[0] and width((i, j))[1] is not None),
                 key=lambda s: math.hypot(x0 + s[0] * STEP - fx, y0 + s[1] * STEP - fy), default=None)
     reached = {}
     queue, done = [(-5.0, start, start)] if start else [], set()
@@ -414,7 +479,7 @@ def walk(plan, walls, holes, shapes):
         done.add(spot)
         wide, room = width(spot)
         # A room counts as reached once there is space to stand in it.
-        if room and room not in reached and wide >= NARROW:
+        if room is not None and room not in reached and wide >= NARROW:
             reached[room] = (-way, narrow)
         for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             to = (spot[0] + di, spot[1] + dj)
@@ -424,12 +489,12 @@ def walk(plan, walls, holes, shapes):
             if there > 0:
                 heapq.heappush(queue, (max(way, -there), to, to if -there > way else narrow))
     out, told = [], set()
-    for r in plan["rooms"]:
+    for number, r in enumerate(plan["rooms"]):
         name = r["name"]
-        if name not in reached or reached[name][0] < 0.35:
+        if number not in reached or reached[number][0] < 0.35:
             out.append(("problem", name, "You cannot walk from the front door into the " + name.lower() + ".", middle(r["polygon"])))
             continue
-        wide, spot = reached[name]
+        wide, spot = reached[number]
         if wide < WALKWAY - STEP and spot not in told:
             told.add(spot)
             out.append(("problem" if wide < NARROW - STEP / 2 else "tight", name,

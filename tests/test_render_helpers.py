@@ -11,7 +11,7 @@ DOC = (Path(__file__).resolve().parent.parent / "plugins" / "shiba-home-studio" 
 WANTED = {"DEFAULT_SIZE", "NOT_SOLID", "TALL", "CAMERA_GAP", "VIEW_GAP", "VIEW_STEPS", "inside_room",
           "footprint", "camera_spot", "pick_cameras", "sun_turn", "sun_window", "file_word", "auto_cameras", "touches",
           "gaps", "hob_place", "behind", "wall_near", "bare_wall", "room_side", "door_leaf", "wall_gap", "covered",
-          "BRIGHT", "COMPASS", "read_site", "sun_position", "expose"}
+          "HALLS", "WIDE_DOOR", "is_hall", "shown", "BRIGHT", "COMPASS", "number", "read_site", "sun_position", "expose"}
 
 
 def load(names=WANTED):
@@ -192,6 +192,29 @@ class Doors(unittest.TestCase):
         plan["furniture"] = [{"type": "wardrobe", "at": [x, 1.5], "w": 0.6, "d": 1.0} for x in (3.6, 4.4)]
         self.assertIsNone(self.leaf(plan))
 
+    def test_door_does_not_open_through_a_wall(self):
+        # The hall is only 0.7 m deep, so the door has to stand open in the bedroom.
+        plan = two_rooms()
+        for a, b in ((0, 1), (1, 0), (1, 1), (2, 0)):
+            plan["walls"][a]["to" if b else "from"][0] = 4.7
+        plan["rooms"][0]["name"], plan["rooms"][1]["name"] = "Hall", "Store"
+        self.assertLess(self.leaf(plan)[1][0], 4)
+        plan["walls"][4]["openings"][0]["opens_into"] = "Store"
+        self.assertIsNone(self.leaf(plan))
+
+    def test_wide_door_is_not_drawn_as_one_open_leaf(self):
+        self.assertIsNone(self.leaf(two_rooms(width=1.8, at=0.6)))
+
+    def test_hall_words(self):
+        for name, hall in (("Entrance hall", True), ("Hallway", True), ("Entry", True), ("Centre room", False), ("Entertainment", False)):
+            self.assertEqual(self.h["is_hall"](name), hall, name)
+
+    def test_hidden_layers_do_not_block_a_door(self):
+        plan = two_rooms()
+        plan["furniture"] = [{"type": "wardrobe", "at": [x, 1.5], "w": 0.6, "d": 1.0, "layer": n} for x, n in ((3.6, "A"), (4.4, "B"))]
+        self.assertIsNone(self.leaf(self.h["shown"](plan)))
+        self.assertIsNotNone(self.leaf(self.h["shown"](plan, ["A", "B"])))
+
     def test_rug_does_not_block_a_door(self):
         plan = two_rooms(opens_into="Bedroom")
         plan["furniture"] = [{"type": "rug", "at": [3.5, 1.5], "w": 1.0, "d": 2.0}]
@@ -245,6 +268,20 @@ class Walls(unittest.TestCase):
         lo, hi = self.h["bare_wall"](plan, 2.0, 0.3, 0.0, 0.4)
         self.assertAlmostEqual(lo, -1.92, delta=0.05)
         self.assertAlmostEqual(hi, 1.5, delta=0.05)
+
+    def test_no_panel_over_a_window_right_behind(self):
+        wall = {"from": [0, 0], "to": [5, 0], "openings": [{"kind": "window", "at": 1.7, "width": 1.6}]}
+        lo, hi = self.h["bare_wall"]({"walls": [wall]}, 2.5, 0.3, 0.0, 0.4)
+        self.assertLess(hi - lo, 0.1)
+
+    def test_piece_a_little_off_the_wall_still_counts(self):
+        plan = {"walls": [{"from": [0, 0], "to": [5, 0], "openings": [{"kind": "door", "at": 3.5, "width": 0.9}]}]}
+        for y in (0.3, 0.4, 0.5):
+            self.assertAlmostEqual(self.h["bare_wall"](plan, 2.0, y, 0.0, 0.4)[1], 1.5, delta=0.05)
+
+    def test_wall_with_no_length_is_left_out(self):
+        plan = self.h["shown"]({"walls": [{"from": [1, 1], "to": [1, 1]}, {"from": [0, 0], "to": [5, 0]}]})
+        self.assertEqual(len(plan["walls"]), 1)
 
     def test_piece_standing_free_is_not_limited(self):
         lo, hi = self.h["bare_wall"]({"walls": [{"from": [0, 0], "to": [5, 0]}]}, 2.0, 3.0, 0.0, 0.4)
@@ -309,6 +346,15 @@ class Site(unittest.TestCase):
         self.assertEqual(self.read(top_faces="sw")[0]["top_faces"], self.read(top_faces=225)[0]["top_faces"])
         with self.assertRaises(ValueError):
             self.read(top_faces="up")
+
+    def test_numbers_may_be_text_and_bad_ones_are_explained(self):
+        site, _ = self.read(top_faces="225", floor="5", latitude="1")
+        self.assertEqual((site["top_faces"], site["floor"], site["latitude"]), (225, 5, 1))
+        with self.assertRaises(ValueError) as e:
+            self.read(latitude="north")
+        self.assertIn("latitude", str(e.exception))
+        with self.assertRaises(ValueError):
+            self.h["read_site"]({"site": "top of the plan faces north"})
 
     def test_bad_date_or_time_is_explained(self):
         for bad in ({"date": "June"}, {"time": "25:00"}):

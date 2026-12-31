@@ -116,6 +116,82 @@ class LayoutCheck(unittest.TestCase):
         self.assertEqual(self.kinds(p, "not checked"), {("door", "home")})
         self.assertEqual(self.kinds(dict(p, rooms=[])), set())
 
+    def flat(self, rooms, doors, *furniture, deep=3):
+        """Rooms side by side, given as name and width. doors are (room to its left, at, width), or None for no room."""
+        ends = [0]
+        for _, wide in rooms:
+            ends.append(ends[-1] + wide)
+        far = ends[-1]
+        opened = lambda place: [{"kind": "door", "at": at, "width": wide} for p, at, wide in doors if p == place]
+        walls = [{"from": a, "to": b, "thickness": 0.2, "structural": True, "openings": opened(side)} for a, b, side in (
+            ([0, 0], [far, 0], "top"), ([far, 0], [far, deep], "right"), ([0, deep], [far, deep], "bottom"), ([0, 0], [0, deep], "left"))]
+        walls += [{"from": [x, 0], "to": [x, deep], "thickness": 0.1, "openings": opened(i)} for i, x in enumerate(ends[1:-1])]
+        return {"walls": walls, "furniture": list(furniture),
+                "rooms": [{"name": n, "polygon": [[a, 0], [b, 0], [b, deep], [a, deep]]} for (n, _), a, b in zip(rooms, ends, ends[1:])]}
+
+    def box(self, *furniture, doors=()):
+        return self.flat([("Room", 5)], [("bottom", 3, 0.9), *doors], *furniture, deep=4)
+
+    def test_garden_door_is_not_mistaken_for_the_front_door(self):
+        # A sofa stands across the garden door, which is fine as long as the front door is clear.
+        sofa = {"type": "sofa", "at": [1.5, 0.65], "w": 2.0, "d": 0.9, "facing": "S"}
+        p = self.box(sofa, doors=[("top", 1, 0.9)])
+        for walls in (p["walls"], p["walls"][::-1]):
+            self.assertNotIn(("walk", "Room"), self.kinds(dict(p, walls=walls)))
+
+    def test_second_outer_door_does_not_hide_a_blocked_room(self):
+        # The bedroom has a balcony door, though its own door is behind a full height shelf.
+        shelf = {"type": "shelf", "at": [3.6, 1.4], "w": 2.4, "d": 0.6, "facing": "W"}
+        p = self.flat([("Living", 4), ("Bedroom", 3), ("Study", 3)],
+                      [("bottom", 0.5, 0.9), ("top", 5, 0.9), (0, 1.0, 0.8), (1, 1.0, 0.8)], shelf)
+        self.assertIn("walk", {about for about, _ in self.kinds(p)})
+
+    def test_peninsula_or_fridge_at_the_end_of_a_counter_is_fine(self):
+        for counter, other in ((2.0, {"type": "island", "at": [3.0, 1.4], "w": 1.4, "d": 0.8, "facing": "E"}),
+                               (1.8, {"type": "fridge", "at": [0.45, 1.1], "w": 0.7, "d": 0.7, "facing": "E"})):
+            run = {"type": "counter", "at": [counter, 0.4], "w": 3.0, "d": 0.6, "facing": "S"}
+            with self.subTest(other["type"]):
+                self.assertEqual(self.check(self.box(run, other)), [])
+                # In the middle of the counter it is still in the way.
+                self.assertIn(("space", "Room"), self.kinds(self.box(run, dict(other, at=[counter, other["at"][1]]))))
+
+    def test_wall_with_no_length_is_skipped(self):
+        p = self.box({"type": "plant", "at": [1, 1]})
+        p["walls"].append({"from": [1, 1], "to": [1, 1]})
+        self.assertEqual(self.check(p), [])
+
+    def test_unknown_facing_counts_as_south_like_the_renders(self):
+        for facing in ("s", None, "S"):
+            sofa = {"type": "sofa", "at": [2.0, 0.6], "w": 2.0, "d": 0.9, "facing": facing}
+            desk = {"type": "desk", "at": [2.0, 1.4], "w": 1.4, "d": 0.6, "facing": facing}
+            self.assertEqual(self.check(self.box(sofa)), [])
+            self.assertEqual(self.kinds(self.box(sofa, desk)), set())
+
+    def test_wide_door_opens_as_two_leaves(self):
+        sofa = {"type": "sofa", "at": [2, 1.9], "w": 2.0, "d": 0.9, "facing": "N"}
+        self.assertEqual(self.check(self.box(sofa, doors=[("top", 1, 1.8)])), [])
+        sofa["at"] = [2, 1.0]
+        self.assertIn(("door", "Room"), self.kinds(self.box(sofa, doors=[("top", 1, 1.8)])))
+
+    def test_rooms_with_the_same_name_are_told_apart(self):
+        p = self.flat([("Hall", 3), ("Bedroom", 3), ("Bedroom", 3)], [("bottom", 1, 0.9), (0, 1.0, 0.8)])
+        walk = [r for r in self.check(p) if r["about"] == "walk"]
+        self.assertEqual([r["at"] for r in walk], [[7.5, 1.5]])
+
+    def test_centre_room_is_not_an_entrance(self):
+        wardrobe = {"type": "wardrobe", "at": [4.4, 1.4], "w": 1.8, "d": 0.6, "facing": "E"}
+        rooms = lambda name: self.flat([(name, 4), ("Bedroom", 3)], [("bottom", 5.5, 0.9), (0, 1.0, 0.8)], wardrobe)
+        self.assertNotIn("door", {about for about, _ in self.kinds(rooms("Centre room"))})
+        self.assertIn(("door", "Bedroom"), self.kinds(rooms("Entrance hall")))
+
+    def test_store_door_opens_outward(self):
+        doors = [("bottom", 1, 0.9), (0, 1.0, 0.8)]
+        for name in ("Bedroom", "Hall"):
+            self.assertNotIn("door", {about for about, _ in self.kinds(self.flat([(name, 4), ("Store", 0.7)], doors))})
+        p = self.flat([("Bedroom", 4), ("Store", 0.7)], doors)
+        p["walls"][-1]["openings"][0]["opens_into"] = "Store"
+        self.assertIn(("door", "Store"), self.kinds(p))
+
     def test_layer_names_must_be_a_list(self):
         with self.assertRaises(TypeError):
             self.check(self.room(), hide="Guests")

@@ -1,6 +1,6 @@
 # `render_room.py`
 
-Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1500 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
+Save the code block below as `render_room.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 1533 lines long. It builds the scene (walls with windows and doors, floors, furniture, lights, cameras) and renders with Cycles. It reads `styles.json` from the same folder.
 
 ```python
 """Render a plan JSON as an interior in Blender, in one of the style presets.
@@ -549,7 +549,9 @@ def tv_console(p, st, w, d, ev, H=2.6, run=(-9.0, 9.0)):
     wide = w / 2 + (0.5 if s.get("slats") or s.get("flutes") else 1.0)
     lo, hi = max(-wide, run[0]), min(wide, run[1])
     pw, mid = hi - lo, (lo + hi) / 2
-    if s.get("slats"):
+    if pw < 0.3:
+        pass  # a window or door right behind leaves no wall to dress
+    elif s.get("slats"):
         box("panel", (pw, 0.02, H), (mid, back + 0.01, H / 2), st.dark, p)
         n = max(1, int(pw / 0.09))
         for i in range(n):
@@ -641,8 +643,9 @@ def counter(p, st, w, d, ev, H=2.6, holes=()):
 
 
 def island(p, st, w, d, ev):
-    # The base meets the top, and leaves 0.4 m of knee room for the stools.
-    box("base", (w - 0.06, d - 0.42, 0.88), (0, 0.2, 0.44), st.wood, p)
+    # The base meets the top, and leaves up to 0.4 m of knee room for the stools.
+    base = max(d - 0.42, min(d - 0.1, 0.4))  # a shallow island gives up knee room to stay steady
+    box("base", (w - 0.06, base, 0.88), (0, (d - base) / 2 - 0.01, 0.44), st.wood, p)
     box("top", (w, d, 0.04), (0, 0, 0.9), st.stone, p)
     n = 3 if w >= 1.8 else 2
     for i in range(n):
@@ -749,6 +752,12 @@ DEFAULT_SIZE = {"chair": (0.45, 0.45), "floor_lamp": (0.4, 0.4), "plant": (0.5, 
 
 
 # ---------------------------------------------------------------- building
+
+def shown(plan, hide=()):
+    """The plan without the hidden layers, and without walls that have no length."""
+    return dict(plan, walls=[w for w in plan["walls"] if math.dist(w["from"], w["to"]) > 0.001],
+                furniture=[f for f in plan.get("furniture", []) if f.get("layer") not in hide])
+
 
 def build_walls(plan, st, ev):
     H = plan.get("ceiling", 2.6)
@@ -897,24 +906,24 @@ def bare_wall(plan, x, y, rot, d, most=3.0):
     def at(a, b):
         return x + a * math.cos(rot) - b * math.sin(rot), y - a * math.sin(rot) - b * math.cos(rot)
 
-    if wall_near(plan, *at(0, d / 2 + 0.08), 0.03) != "wall":
+    back = next((d / 2 + b / 100 for b in range(2, 36, 3) if wall_near(plan, *at(0, d / 2 + b / 100), 0.0)), None)
+    if back is None:
         return -most, most  # it stands free in the room
+    back += 0.03
     reach = []
     for side in (-1, 1):
         a = 0.0
         while a < most:
             step = side * (a + 0.02)
-            if wall_near(plan, *at(step, d / 2 + 0.08), 0.03) != "wall" or wall_near(plan, *at(step, d / 2 - 0.1), 0.0) == "wall":
+            if wall_near(plan, *at(step, back), 0.03) != "wall" or wall_near(plan, *at(step, d / 2 - 0.1), 0.0) == "wall":
                 break
             a += 0.02
         reach.append(side * a)
     return tuple(reach)
 
 
-def build_furniture(plan, st, H, ev, hidden):
+def build_furniture(plan, st, H, ev):
     for i, f in enumerate(plan.get("furniture", [])):
-        if f.get("layer") in hidden:
-            continue
         t = f["type"]
         x, y = f["at"]
         w, d = f.get("w"), f.get("d")
@@ -951,6 +960,14 @@ def sun_window(windows):
     return max(windows, key=lambda w: w[3] * w[4], default=None)
 
 
+def number(name, value, wanted="a number"):
+    """A site value as a number. None stays None, for a value the plan leaves out."""
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        raise ValueError("The plan's site has " + repr(value) + " for " + name + ". Use " + wanted + ".") from None
+
+
 def read_site(plan):
     """The plan's site block with the gaps filled in, or None when daylight cannot be worked out.
 
@@ -959,11 +976,13 @@ def read_site(plan):
     site = plan.get("site")
     if not site:
         return None
+    if not isinstance(site, dict):
+        raise ValueError("The plan's site must be a block of named values, such as top_faces and latitude.")
+    site = {k: number(k, v) if k in ("latitude", "longitude", "utc_hours", "floor") else v for k, v in site.items()}
     facing = site.get("top_faces")
-    if isinstance(facing, str):
-        if facing.upper() not in COMPASS:
-            raise ValueError("The plan's top_faces is " + repr(facing) + ". Use degrees from north or one of: " + ", ".join(COMPASS))
-        facing = COMPASS[facing.upper()]
+    if facing is not None:
+        facing = COMPASS.get(str(facing).strip().upper(), facing)
+        facing = number("top_faces", facing, "degrees from north or one of " + ", ".join(COMPASS))
     missing = [what for what, v in (("the direction the top of the plan faces", facing), ("the latitude", site.get("latitude"))) if v is None]
     if missing:
         print("No real daylight: the plan's site leaves out " + " and ".join(missing) + ". The sun shines through the biggest window instead.")
@@ -993,6 +1012,15 @@ def sun_position(site):
     return math.degrees(up), math.degrees(bearing) % 360
 
 
+def new_world():
+    """A fresh background for the scene. Returns its nodes, which Blender 4 only makes when asked."""
+    world = bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    if world.node_tree is None:
+        world.use_nodes = True
+    return world.node_tree
+
+
 def daylight(plan, windows, H, site):
     """Light the home with a real sky and sun for its place, date and time.
 
@@ -1001,11 +1029,7 @@ def daylight(plan, windows, H, site):
     up, bearing = sun_position(site)
     if up < 1:
         raise ValueError("The sun is down at the date and time in the plan's site. Pick another time, or render an evening picture.")
-    world = bpy.data.worlds.new("World")
-    bpy.context.scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nt = world.node_tree
+    nt = new_world()
     sky = nt.nodes.new("ShaderNodeTexSky")
     for kind in ("MULTIPLE_SCATTERING", "NISHITA"):  # the newer name first, then the one in Blender 4
         try:
@@ -1054,6 +1078,7 @@ def meter(scene):
     """Set exposure and white balance the way a camera does, from a tiny first picture."""
     r = scene.render
     keep = (r.resolution_x, r.resolution_y, scene.cycles.samples, r.filepath, r.use_file_extension)
+    depth = r.image_settings.color_depth
     balance = scene.world.node_tree.nodes["balance"]
     balance.inputs[1].default_value = (1, 1, 1)
     with tempfile.TemporaryDirectory() as folder:
@@ -1065,6 +1090,7 @@ def meter(scene):
         px = list(picture.pixels)
         bpy.data.images.remove(picture)
     r.image_settings.file_format = "PNG"
+    r.image_settings.color_depth = depth  # the first picture is stored in more detail, the real one need not be
     r.resolution_x, r.resolution_y, scene.cycles.samples, r.filepath, r.use_file_extension = keep
     gain, scene.view_settings.exposure = expose([px[i:i + 3] for i in range(0, len(px), 4)])
     balance.inputs[1].default_value = gain
@@ -1097,11 +1123,7 @@ def ceiling_fill(room, H, watts, color):
 
 def build_lights(plan, st, windows, H, ev, site=None):
     """The studio light: a lamp in each window and a soft fill. With a site, the sun stands where it really would."""
-    world = bpy.data.worlds.new("World")
-    bpy.context.scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
+    bg = new_world().nodes.get("Background")
     bg.inputs["Color"].default_value = hx("0b1020") if ev else hx("dfe8f2")
     bg.inputs["Strength"].default_value = 0.4 if ev else 1.0
     if not ev:
@@ -1143,6 +1165,8 @@ def file_word(text, index=0, taken=()):
 
 NOT_SOLID = {"rug", "pillows", "pendant", "ceiling_fan"}
 TALL = {"wardrobe", "floor_lamp", "plant", "door_leaf"}
+HALLS = ("hall", "corridor", "passage", "landing", "foyer", "entry", "entrance")
+WIDE_DOOR = 1.2  # metres, a door wider than this has no single leaf that swings
 CAMERA_GAP = 0.1  # metres kept between the camera and any piece
 VIEW_GAP = 0.3  # metres kept between the first steps of the view and a tall piece
 VIEW_STEPS = (0.0, 0.5, 1.0, 1.5)  # metres along the view that must be clear
@@ -1167,13 +1191,21 @@ def room_side(plan, wall, opening, side):
     return next((r["name"] for r in plan["rooms"] if inside_room(r["polygon"], x, y)), None)
 
 
+def is_hall(name):
+    words = "".join(c if c.isalnum() else " " for c in name.lower()).split()
+    return any(word.startswith(HALLS) for word in words)
+
+
 def door_leaf(plan, wall, o):
     """Where an inner door stands when open, as its hinge and its free edge on the plan.
 
     The plan's opens_into and hinge decide when given. Otherwise the door opens
     into a room rather than a hall, on the side where it rests nearest a wall.
-    A door that would hit furniture either way gives None, and is drawn shut.
+    A door that would hit furniture or a wall either way gives None, and is
+    drawn shut. So is a wide one, which slides or has two leaves.
     """
+    if o["width"] > WIDE_DOOR:
+        return None
     (ax, ay), (bx, by) = wall["from"], wall["to"]
     n = math.hypot(bx - ax, by - ay)
     ux, uy = (bx - ax) / n, (by - ay) / n
@@ -1195,13 +1227,16 @@ def door_leaf(plan, wall, o):
                 c, k = math.cos(math.radians(turn)) * way * r, math.sin(math.radians(turn)) * side * r
                 return px + ux * c - uy * k, py + uy * c + ux * k
 
-            path = [swept(turn, wide * k / 6) for turn in range(10, 91, 10) for k in range(1, 7)]
+            path = [swept(turn, wide * k / 20) for turn in range(5, 91, 5) for k in range(1, 21)]
             if any(x0 < x < x1 and y0 < y < y1 for x, y in path for x0, y0, x1, y1 in solid):
+                continue
+            if any(wall_near({"walls": [v]}, x, y, -0.3 * v.get("thickness", 0.15)) == "wall"
+                   for v in plan["walls"] if v is not wall for x, y in path):
                 continue
             edge, mid = swept(90, wide), swept(90, wide / 2)
             if any(math.hypot(c[0] - x, c[1] - y) < 0.3 for c in cams for x, y in (swept(90, wide * k / 6) for k in range(7))):
                 continue
-            hall = any(h in room.lower() for h in ("hall", "corridor", "passage", "landing", "foyer", "entr"))
+            hall = is_hall(room)
             rest = min((wall_gap(v, *mid) for v in plan["walls"] if v is not wall), default=9.0)
             found.append(((hall, round(rest, 2)), ((px, py), edge)))
     return min(found)[1] if found else None
@@ -1393,9 +1428,7 @@ def flat_lay(st):
     so = bpy.data.objects.new("sun", sun)
     COLL.objects.link(so)
     so.rotation_euler = (math.radians(25), math.radians(-20), 0)
-    world = bpy.data.worlds.new("World")
-    bpy.context.scene.world = world
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+    new_world().nodes.get("Background").inputs["Strength"].default_value = 0.6
     cam = bpy.data.cameras.new("flat")
     cam.type = "ORTHO"
     cam.ortho_scale = 2.05
@@ -1453,7 +1486,7 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
     """Build the scene and render it. Returns the paths of the pictures written."""
     if isinstance(size, str) or isinstance(hide, str):
         raise TypeError("size must be two numbers and hide a list of layer names, not text")
-    plan_data = json.loads(Path(plan).read_text(encoding="utf-8"))
+    plan_data = shown(json.loads(Path(plan).read_text(encoding="utf-8")), hide)
     presets = json.loads(Path(styles or DEFAULT_STYLES).read_text(encoding="utf-8"))
     if style not in presets:
         raise ValueError("Unknown style " + repr(style) + ". Pick one of: " + ", ".join(presets))
@@ -1474,7 +1507,7 @@ def render(plan, style="japandi", styles=None, out="renders", size=(1200, 800), 
     else:
         windows, H = build_walls(plan_data, st, ev)
         build_rooms(plan_data, st, H, ceiling=not overview)
-        build_furniture(plan_data, st, H, ev, set(hide))
+        build_furniture(plan_data, st, H, ev)
         if real:
             daylight(plan_data, windows, H, site)
         else:
