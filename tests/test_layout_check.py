@@ -151,7 +151,21 @@ class LayoutCheck(unittest.TestCase):
         wardrobe = {"type": "wardrobe", "at": [1.7, 1.5], "w": 2.8, "d": 0.4, "facing": "E"}
         p = self.flat([("Hall", 3), ("Living", 6)], [("left", 1, 0.9), ("right", 1, 0.9), (0, 1.0, 1.0)], wardrobe)
         for walls in (p["walls"], p["walls"][::-1]):
-            self.assertIn(("walk", "Living"), self.kinds(dict(p, walls=walls)))
+            self.assertIn(("walk", "Hall"), self.kinds(dict(p, walls=walls), "not checked"))
+        # With no other way in, it is plainly a problem.
+        p["walls"][1]["openings"] = []
+        self.assertIn(("walk", "Living"), self.kinds(p))
+
+    def test_blocked_yard_door_does_not_fail_every_room(self):
+        shelf = {"type": "shelf", "at": [8.4, 1.5], "w": 2.0, "d": 0.4, "facing": "W"}
+        p = self.flat([("Living", 6), ("Hall", 3)], [("bottom", 1, 0.9), ("right", 1, 0.9), (0, 1.0, 0.9)], shelf)
+        self.assertNotIn("walk", {about for about, _ in self.kinds(p)})
+
+    def test_sliding_door_between_a_room_and_a_hall(self):
+        sofa = {"type": "sofa", "at": [4.2, 1.6], "w": 1.6, "d": 0.8, "facing": "E"}
+        p = self.flat([("Hall", 3), ("Living", 6)], [("bottom", 0.5, 0.9), (0, 0.8, 1.8)], sofa, deep=4)
+        self.assertNotIn("door", {about for about, _ in self.kinds(p)})
+        self.assertIn(("door", "Living"), self.kinds(p, "not checked"))
 
     def test_garage_door_is_not_mistaken_for_the_front_door(self):
         p = self.flat([("Living", 6), ("Garage", 3)], [("bottom", 1, 0.9), ("bottom", 7, 0.9)], {"type": "plant", "at": [1, 1]})
@@ -175,6 +189,12 @@ class LayoutCheck(unittest.TestCase):
                 self.assertEqual(self.check(self.box(run, other)), [])
                 # In the middle of the counter it is still in the way.
                 self.assertIn(("space", "Room"), self.kinds(self.box(run, dict(other, at=[counter, other["at"][1]]))))
+
+    def test_deep_fridge_in_the_corner_is_fine(self):
+        run = {"type": "counter", "at": [2.1, 0.4], "w": 3.6, "d": 0.6, "facing": "S"}
+        for w, d in ((0.6, 0.7), (0.7, 0.8), (0.9, 0.6)):
+            fridge = {"type": "fridge", "at": [0.1 + d / 2, 0.71 + w / 2], "w": w, "d": d, "facing": "E"}
+            self.assertEqual(self.check(self.box(run, fridge)), [], (w, d))
 
     def test_wall_with_no_length_is_skipped(self):
         p = self.box({"type": "plant", "at": [1, 1]})

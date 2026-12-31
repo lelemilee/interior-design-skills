@@ -33,7 +33,7 @@ Copy a block in `assets/styles.json` and change it:
 | An error says the sun is down | The date and time in the `site` are at night there. Check the hours from UTC, pick another time, or ask for an evening picture |
 | Black patches on a flat surface | Two faces sit exactly on the same plane. Move one piece by a few millimetres |
 | Very noisy picture | Raise `samples`, or add light: rooms lit only by a small window are noisy |
-| An inner door is drawn shut | It would hit furniture, a wall or a camera whichever way it opens, or it is wider than 1.2 m, which is taken as sliding or double. Move the piece, or say in the plan which room the door opens into and which end the hinge is |
+| An inner door is drawn shut | It would hit furniture, a wall or a camera whichever way it opens. Move the piece, or say in the plan which room the door opens into and which end the hinge is. A door wider than 1.2 m is always drawn shut, as if it slides |
 | Furniture inside a wall | Its `at` plus half its depth runs past the wall. Remember `w` and `d` swap direction when `facing` is `E` or `W` |
 | `ModuleNotFoundError: bmesh` | The code is not running in Blender's Python. Use Blender itself, or the `bpy` module, which includes `bmesh` |
 | Render takes very long | Lower `size` and `samples` for drafts. Cycles uses the CPU unless a GPU is chosen in Blender's preferences |

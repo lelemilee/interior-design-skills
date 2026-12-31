@@ -1,6 +1,6 @@
 # `layout_check.py`
 
-Save the code block below as `layout_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 508 lines long. It reads a plan JSON and lists what would not work in a real home. It needs only Python.
+Save the code block below as `layout_check.py` in your tools folder (see Prepare the tools in SKILL.md). Copy it exactly: it is 528 lines long. It reads a plan JSON and lists what would not work in a real home. It needs only Python.
 
 ```python
 """Check a plan JSON for things that would not work in a real home.
@@ -250,6 +250,11 @@ def depth_at(shape, x, y):
                for (x0, y0), (x1, y1) in edges(shape))
 
 
+def may_slide(hole):
+    """True for a wide door, unless the plan says which way it swings."""
+    return hole["is"]["width"] > WIDE_DOOR and "opens_into" not in hole["is"]
+
+
 def called(f):
     return f["type"].replace("_", " ")
 
@@ -300,15 +305,19 @@ def check(plan, hide=()):
     for hole in (h for h in holes if h["is"]["kind"] == "door"):
         ways = list(ways_to_open(hole, full, walls))
         at, wide = middle(hole["shape"]), f"{hole['is']['width']:.2f} m wide"
+
+        def slides(room, hits):
+            return ("The door (" + wide + ") is fine if it slides. Leaves that swing into the " + room.lower()
+                    + " would hit the " + " and the ".join(hits) + ".")
+
         if not ways:
             say("not checked", "door", "home", "A door (" + wide + ") does not touch the room it should open into, so its swing was not checked.", at)
             continue
         free = [w for w in ways if not w[1]]
         if not free:
             room, hits = min(ways, key=lambda w: (is_hall(w[0]), len(w[1])))
-            if hole["is"]["width"] > WIDE_DOOR and "opens_into" not in hole["is"]:
-                say("not checked", "door", room, "The door (" + wide + ") is fine if it slides. Leaves that swing into the " + room.lower()
-                    + " would hit the " + " and the ".join(hits) + ".", at)
+            if may_slide(hole):
+                say("not checked", "door", room, slides(room, hits), at)
                 continue
             say("problem", "door", room, "The door (" + wide + ") hits the " + " and the ".join(hits) + " when it opens into the "
                 + room.lower() + ".", at)
@@ -317,6 +326,9 @@ def check(plan, hide=()):
         inward = [w for w in ways if not is_hall(w[0]) and w[1] != ["wall"]]
         if "opens_into" not in hole["is"] and inward and all(is_hall(w[0]) for w in free):
             room, hits = min(inward, key=lambda w: len(w[1]))
+            if may_slide(hole):
+                say("not checked", "door", room, slides(room, hits), at)
+                continue
             say("problem", "door", room, "The door (" + wide + ") hits the " + " and the ".join(hits) + " whichever side it is hung on, "
                 "so it could only open out into the " + free[0][0].lower() + ".", at)
 
@@ -346,11 +358,11 @@ def check(plan, hide=()):
                 local = cut(local, along, limit, above) if local else []
             return local if len(local) > 2 else []
 
-        for local, _ in near * joins:
+        for local, name in near * joins:
             part = closest(local, a0, a1)
             along, out = (max(p[k] for p in local) - min(p[k] for p in local) for k in (1 - axis, axis))
-            if along > out + 0.05:
-                continue  # it runs along the counter, so it is an island pushed too close
+            if name == "island" and along > out:
+                continue  # it runs along the counter, so it is not a peninsula but too close
             if part and min(p[axis] for p in part) - start < JOINED:
                 lo, hi = min(p[1 - axis] for p in part), max(p[1 - axis] for p in part)
                 if lo - a0 < END and a1 - hi >= STAND:
@@ -422,14 +434,14 @@ def front_doors(holes):
 def walk(plan, walls, holes, shapes):
     """The widest way from the front door to each room, and where it is narrowest.
 
-    A plan does not say which outer door is the front door. One into a hall
-    comes first. Otherwise each is tried and the one with the best result
-    counts, because a garden or balcony door may well have a sofa across it.
+    A plan does not say which outer door is the front door. Each is tried and
+    the one with the best result counts, because a garden or balcony door may
+    well have a sofa across it. When a door into a hall does worse, that is
+    pointed out, since it is the likely front door.
     """
     fronts = front_doors(holes)
     if not fronts:
         return [("not checked", "home", "No front door is drawn in an outer wall, so walking routes were not checked.", (0, 0))]
-    fronts = [h for h in fronts if any(room and is_hall(room) for room in h["sides"].values())] or fronts
     # Nobody walks out of one outer door and in through another to reach a room.
     walls = walls + [h["shape"] for h in holes if h["outer"] and h["is"]["kind"] != "window"
                      and list(h["sides"].values()).count(None) == 1]
@@ -470,7 +482,15 @@ def walk(plan, walls, holes, shapes):
         found, ground = result
         return [sum(f[0] == level for f in found) for level in ("problem", "tight")] + [-ground]
 
-    return min((routes(plan, front, width, x0, y0, across, down) for front in fronts), key=score)[0]
+    results = [routes(plan, front, width, x0, y0, across, down) for front in fronts]
+    best = min(results, key=score)
+    notes = []
+    for front, result in zip(fronts, results):
+        room = next(name for name in front["sides"].values() if name is not None)
+        if is_hall(room) and score(result)[0] > score(best)[0]:
+            notes.append(("not checked", room, "From the outer door into the " + room.lower() + " you cannot get to every room that another "
+                          "outer door leads to. If it is the front door, clear the way.", middle(front["shape"])))
+    return best[0] + notes
 
 
 def routes(plan, front, width, x0, y0, across, down):
